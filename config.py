@@ -24,8 +24,12 @@ DATABASES = {
     "identity_log":   "your-database-id-here",  # Identity Log
     "archetypes":     "your-database-id-here",  # Archetype Tracker
     "food_planner":   "your-database-id-here",  # Food Planner
-    "investments":       "your-database-id-here",  # Monthly Investments
-    "problem_practice":  "your-database-id-here",  # Problem Practice
+    "investments":         "your-database-id-here",  # Monthly Investments
+    "problem_practice":    "your-database-id-here",  # Problem Practice
+    "deliverables":        "your-database-id-here",  # Deliverables / Milestones
+    "training_programs":   "your-database-id-here",  # Training Programs
+    "tech_modules":        "your-database-id-here",  # Tech Modules
+    "positioning_assets":  "your-database-id-here",  # Positioning Assets
 }
 
 # ── Ollama ─────────────────────────────────────────────────────────────────────

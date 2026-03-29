@@ -30,7 +30,7 @@ notion-agent/
 ├── memory.py         ← Saves every successful command; injects as few-shot examples.
 ├── self_patch.py     ← Self-extension engine. Generates code to add new DB handlers.
 ├── ui.py             ← All terminal output (Rich tables, spinners, diffs, panels).
-├── config.py         ← All 16 database IDs, Ollama settings, cache settings.
+├── config.py         ← All 20 database IDs, Ollama settings, cache settings.
 ├── context.md        ← Who rj is, goals, deadlines, preferences. Loaded every call.
 ├── notion_client.py  ← Stub. Shadows the notion-client SDK package (which conflicts).
 │                        Actual API calls use raw requests in notion_ops.py.
@@ -72,7 +72,9 @@ you type a command
        │
        ▼
 4. agent.py       — parse the JSON action
-   (confirmation) — if it's a WRITE action: show preview → ask y/n → abort if n
+   (confirmation) — CREATE actions: interactive field-filling walkthrough (all fields + relations)
+                  — UPDATE actions with link_relations: y/n for scalars + interactive relation picker
+                  — other WRITE actions: show preview → ask y/n → abort if n
        │
        ▼
 5. notion_ops.py  — execute against the Notion REST API
@@ -278,7 +280,7 @@ python agent.py "note that financial_ml_lab deadline moved to May 14"
 | `query_ideas` | read | List ideas |
 | `query_engagements` | read | Show active engagements (supports filters) |
 
-### Extended databases (8 — newly wired)
+### Extended databases (12 — newly wired)
 
 | Action | Type | What it does |
 |---|---|---|
@@ -301,6 +303,18 @@ python agent.py "note that financial_ml_lab deadline moved to May 14"
 | `log_problem` | **write** | Log problem practice |
 | `update_problem` | **write** | Update problem fields |
 | `query_problems` | read | Show problem practice entries |
+| `create_deliverable` | **write** | Create a deliverable/milestone |
+| `update_deliverable` | **write** | Update deliverable fields |
+| `query_deliverables` | read | Show deliverables |
+| `create_training_program` | **write** | Create a training program |
+| `update_training_program` | **write** | Update training program fields |
+| `query_training_programs` | read | Show training programs |
+| `create_tech_module` | **write** | Create a tech module |
+| `update_tech_module` | **write** | Update tech module fields |
+| `query_tech_modules` | read | Show tech modules |
+| `create_positioning_asset` | **write** | Create a positioning asset |
+| `update_positioning_asset` | **write** | Update positioning asset fields |
+| `query_positioning_assets` | read | Show positioning assets |
 
 ### System actions
 
@@ -312,11 +326,11 @@ python agent.py "note that financial_ml_lab deadline moved to May 14"
 | `update_context` | **write** | Append a new fact to `context.md` |
 | `patch_self` | **code** | Generate + apply code to extend the agent |
 
-All **write** actions require y/n confirmation before executing.
+All **write** actions require confirmation before executing. Create/log actions use interactive field-filling; update actions use y/n for scalar fields + interactive relation picker when `link_relations` is present.
 
 ---
 
-## Databases connected (16)
+## Databases connected (20)
 
 | Key | Database | Handler status |
 |---|---|---|
@@ -335,23 +349,149 @@ All **write** actions require y/n confirmation before executing.
 | `food_planner` | Food Planner | Full CRUD |
 | `topics` | Topics | Full CRUD |
 | `problem_practice` | Problem Practice | Full CRUD |
+| `deliverables` | Deliverables / Milestones | Full CRUD |
+| `training_programs` | Training Programs | Full CRUD |
+| `tech_modules` | Tech Modules | Full CRUD |
+| `positioning_assets` | Positioning Assets | Full CRUD |
 | `investments` | Monthly Investments | Config only — use `patch_self` to add |
 
 ---
 
 ## Shared helpers in notion_ops.py
 
-To avoid duplicating filter/CRUD logic across 16 databases, `notion_ops.py` uses shared generic helpers:
+To avoid duplicating filter/CRUD logic across 20 databases, `notion_ops.py` uses shared generic helpers:
 
 | Helper | Purpose |
 |---|---|
 | `_build_filter(schema, filters, base_conditions)` | Build Notion filter payload from a dict of field→value pairs. Handles select, status, multi_select, text, number (with operators like `{"greater_than_or_equal_to": 4}`), date (with operators like `{"on_or_after": "..."}`) and checkbox |
 | `_generic_list(db_key, schema, filters, sort_prop, sort_dir, limit, base_conditions)` | Query + flatten results from any database with optional filters |
-| `_generic_update(schema, page_id, updates)` | Update any writable fields on a page |
-| `_generic_create(db_key, schema, fields, title_field, auto_date)` | Create a page in any database |
+| `_generic_update(schema, page_id, updates, relations)` | Update any writable fields on a page (optionally with relation links) |
+| `_generic_create(db_key, schema, fields, title_field, auto_date, relations)` | Create a page in any database (optionally with relation links) |
 | `_generic_find(db_key, schema, name, title_field)` | Find a page by title (fuzzy match via contains filter) |
 
-The original 7 database handlers remain as-is for backward compatibility. The 8 new database handlers use these generics.
+The original 7 database handlers remain as-is for backward compatibility. The 12 new database handlers use these generics.
+
+---
+
+## Interactive field-filling
+
+All **create/log actions** (17 total) go through an interactive walkthrough instead of a simple y/n confirmation. This is implemented in `ui.interactive_fill()` and routed from `agent.py` via the `CREATE_ACTIONS` set (derived from `ACTION_REGISTRY`).
+
+### How it works
+
+```
+User says "log gym session: push day, 60 min"
+    → LLM extracts: {"action": "log_gym_session", "fields": {"Session": "Push day", "Duration": 60}}
+    → agent.py sees act in CREATE_ACTIONS
+    → Looks up ACTION_REGISTRY["log_gym_session"] → (db_key, schema, title_field, auto_date)
+    → Calls ui.interactive_fill() with:
+        - schema (all scalar fields for this DB)
+        - prefilled fields from LLM
+        - SELECT_OPTIONS for numbered option lists
+        - RELATION_FIELDS for this DB (if any)
+    → User walks through each field, adjusting or skipping
+    → User fills relation fields with autocomplete from live Notion data
+    → Returns (fields_dict, relations_dict)
+    → agent.py passes both to the dispatch handler
+    → Handler calls notion_ops create function with relations= param
+```
+
+### Metadata dicts in notion_ops.py
+
+| Dict | Purpose |
+|---|---|
+| `SELECT_OPTIONS` | `(db_key, field_name) → [option_strings]` for every select/status/multi_select field (~95 entries) |
+| `RELATION_FIELDS` | `db_key → {field_name: target_db_key}` for all relation fields across all databases (two-way) |
+| `ACTION_REGISTRY` | `action_name → (db_key, schema_dict, title_field, auto_date_bool)` for all 17 create/log actions |
+| `UPDATE_REGISTRY` | `update_action_name → db_key` for all 13 update actions — used to look up available relation fields |
+| `RELATION_QUERY_DEFAULTS` | `db_key → {filter, sorts}` — smart defaults for relation option fetching (e.g. exclude Done tasks, sort by deadline) |
+
+### Relation fields supported
+
+All relation fields that point to databases in `config.py` are surfaced during interactive fill. Two-way relations (e.g. Tasks↔Projects) can be linked from either side.
+
+| Database | Relation Field | Links to |
+|---|---|---|
+| Projects | Engagements | Engagements |
+| Projects | Topics | Topics |
+| Projects | Tasks | Tasks |
+| Projects | Milestones | Deliverables |
+| Projects | Tech Module | Tech Modules |
+| Projects | Positioning Assets | Positioning Assets |
+| Tasks | Project | Projects |
+| Tasks | Engagements | Engagements |
+| Tasks | Day | Daily Log |
+| Tasks | Study Sessions | Study Sessions |
+| Tasks | Deliverables | Deliverables |
+| Daily Log | Tasks | Tasks |
+| Daily Log | Study Sessions | Study Sessions |
+| Daily Log | Gym Sessions | Gym Sessions |
+| Daily Log | Swimming Sessions | Swimming |
+| Daily Log | Identity Log | Identity Log |
+| Daily Log | Food | Food Planner |
+| Study Sessions | Topics Covered | Topics |
+| Study Sessions | Linked Tasks | Tasks |
+| Study Sessions | Problem Practice | Problem Practice |
+| Study Sessions | Daily Log | Daily Log |
+| Issues | Project | Projects |
+| Issues | Tasks | Tasks |
+| Issues | Deliverable | Deliverables |
+| Gym Sessions | Gym Exercises | Gym Exercises |
+| Gym Sessions | Daily Log | Daily Log |
+| Gym Sessions | Training Programs | Training Programs |
+| Swimming | Daily Log | Daily Log |
+| Swimming | Training Programs | Training Programs |
+| Identity Log | Archetype | Archetypes |
+| Identity Log | Daily Log | Daily Log |
+| Archetypes | Identity Log | Identity Log |
+| Food Planner | Daily Log | Daily Log |
+| Topics | Study Sessions | Study Sessions |
+| Topics | Problem Practice | Problem Practice |
+| Topics | Projects (Master) | Projects |
+| Problem Practice | Topic | Topics |
+| Problem Practice | Linked Project | Projects |
+| Problem Practice | Study Sessions | Study Sessions |
+| Deliverables | Project | Projects |
+| Deliverables | Tasks | Tasks |
+| Deliverables | Dependencies | Deliverables |
+| Deliverables | Positioning Assets | Positioning Assets |
+| Training Programs | Gym Sessions | Gym Sessions |
+| Training Programs | Swimming Sessions | Swimming |
+| Tech Modules | Projects | Projects |
+| Tech Modules | Dependencies | Tech Modules |
+| Positioning Assets | Project | Projects |
+| Positioning Assets | Deliverables | Deliverables |
+| Positioning Assets | Engagements | Engagements |
+
+**Note:** Ideas Inbox has no relation fields (its "Linked Project" is a text field, not a relation).
+
+During interactive fill, each relation field shows a numbered list of entries from the target database (fetched via `fetch_relation_options()`). Users pick by number, search by name, or skip.
+
+### Relation editing on update actions
+
+Update actions also support editing relation fields via the `link_relations` mechanism:
+
+```
+User says "add tasks to today's daily log"
+    → LLM returns: {"action": "update_daily_log", ..., "link_relations": ["Tasks"]}
+    → agent.py sees link_relations on a WRITE_ACTION
+    → Looks up UPDATE_REGISTRY["update_daily_log"] → "daily_log"
+    → Gets available relations from RELATION_FIELDS["daily_log"]
+    → Filters to only requested fields (["Tasks"])
+    → Calls ui.interactive_relation_pick() with the filtered relation fields
+    → User picks entries from numbered list or searches by name
+    → Returns {field_name: [page_ids]}
+    → agent.py passes as relations= to the update dispatch handler
+```
+
+The LLM is instructed to emit `"link_relations": ["field_name", ...]` when the user wants to add/edit relation links. It does NOT put values for relation fields — the agent shows a picker instead.
+
+### Key helpers
+
+| Helper | Purpose |
+|---|---|
+| `fetch_relation_options(db_key, limit=30)` | Queries the target DB with smart defaults from `RELATION_QUERY_DEFAULTS` and returns `[{"_id": "page-id", "name": "title"}, ...]` |
+| `search_relation_options(db_key, query, limit=10)` | Live Notion API title-contains search combined with smart defaults — used for autocomplete when the user types a name instead of picking a number |
 
 ---
 
@@ -430,7 +570,7 @@ History is capped at 20 messages in chat mode.
 | Variable | Default | What it controls |
 |---|---|---|
 | `NOTION_TOKEN` | (required) | Notion integration token |
-| `OLLAMA_MODEL` | `qwen2.5:14b` | Which Ollama model to use |
+| `OLLAMA_MODEL` | `qwen2.5:14b` | Which Ollama model to use (or any Ollama-compatible model) |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server address |
 | `CACHE_TTL` | `3600` | Workspace cache lifetime in seconds |
 | `MEMORY_MAX` | `40` | Max commands to keep in memory file |

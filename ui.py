@@ -98,7 +98,9 @@ def print_action(action: dict) -> None:
     parts: list[str] = [f"[dim cyan]{act}[/]"]
 
     for nk in ("project_name", "task_name", "issue_name", "idea_name",
-                "archetype_name", "meal_name", "topic_name", "problem_name"):
+                "archetype_name", "meal_name", "topic_name", "problem_name",
+                "deliverable_name", "training_program_name",
+                "tech_module_name", "positioning_asset_name"):
         if action.get(nk):
             parts.append(f"[dim]{nk.replace('_', ' ')}=[/][italic]{action[nk]}[/]")
     if action.get("filters"):
@@ -125,36 +127,45 @@ def print_action(action: dict) -> None:
     console.print()
 
 
+_WRITE_LABELS = {
+    "update_project":    "Update project",
+    "create_project":    "Create project",
+    "create_task":       "Create task",
+    "complete_task":     "Complete task",
+    "update_task":       "Update task",
+    "add_daily_log":     "Add daily log entry",
+    "update_daily_log":  "Update today's log",
+    "log_study_session": "Log study session",
+    "log_issue":         "Log issue",
+    "update_issue":      "Update issue",
+    "add_idea":          "Capture idea",
+    "update_idea":       "Update idea",
+    "log_gym_session":   "Log gym session",
+    "log_swimming":      "Log swimming session",
+    "log_identity":      "Log identity state",
+    "create_archetype":  "Create archetype",
+    "update_archetype":  "Update archetype",
+    "log_meal":          "Log meal",
+    "update_meal":       "Update meal",
+    "create_topic":      "Create topic",
+    "update_topic":      "Update topic",
+    "log_problem":               "Log problem",
+    "update_problem":            "Update problem",
+    "create_deliverable":        "Create deliverable",
+    "update_deliverable":        "Update deliverable",
+    "create_training_program":   "Create training program",
+    "update_training_program":   "Update training program",
+    "create_tech_module":        "Create tech module",
+    "update_tech_module":        "Update tech module",
+    "create_positioning_asset":  "Create positioning asset",
+    "update_positioning_asset":  "Update positioning asset",
+    "update_context":            "Update agent context",
+}
+
+
 def confirm(action: dict) -> bool:
     """Show a preview of a write action and ask for y/n approval."""
     act = action.get("action", "unknown")
-
-    _WRITE_LABELS = {
-        "update_project":    "Update project",
-        "create_project":    "Create project",
-        "create_task":       "Create task",
-        "complete_task":     "Complete task",
-        "update_task":       "Update task",
-        "add_daily_log":     "Add daily log entry",
-        "update_daily_log":  "Update today's log",
-        "log_study_session": "Log study session",
-        "log_issue":         "Log issue",
-        "update_issue":      "Update issue",
-        "add_idea":          "Capture idea",
-        "update_idea":       "Update idea",
-        "log_gym_session":   "Log gym session",
-        "log_swimming":      "Log swimming session",
-        "log_identity":      "Log identity state",
-        "create_archetype":  "Create archetype",
-        "update_archetype":  "Update archetype",
-        "log_meal":          "Log meal",
-        "update_meal":       "Update meal",
-        "create_topic":      "Create topic",
-        "update_topic":      "Update topic",
-        "log_problem":       "Log problem",
-        "update_problem":    "Update problem",
-        "update_context":    "Update agent context",
-    }
 
     label = _WRITE_LABELS.get(act, act)
     lines: list[str] = []
@@ -162,7 +173,11 @@ def confirm(action: dict) -> bool:
     for nk, label in [("project_name", "Project"), ("task_name", "Task"),
                        ("issue_name", "Issue"), ("idea_name", "Idea"),
                        ("archetype_name", "Archetype"), ("meal_name", "Meal"),
-                       ("topic_name", "Topic"), ("problem_name", "Problem")]:
+                       ("topic_name", "Topic"), ("problem_name", "Problem"),
+                       ("deliverable_name", "Deliverable"),
+                       ("training_program_name", "Training Program"),
+                       ("tech_module_name", "Tech Module"),
+                       ("positioning_asset_name", "Positioning Asset")]:
         if action.get(nk):
             lines.append(f"  [dim]{label}:[/]  [bold]{action[nk]}[/]")
 
@@ -759,3 +774,267 @@ def print_problems(problems: list[dict], title: str = "") -> None:
         )
 
     console.print(tbl)
+
+
+# ── Interactive field-filling for create/log actions ─────────────────────────
+
+def interactive_fill(
+    action_label: str,
+    schema: dict[str, str],
+    db_key: str,
+    title_field: str,
+    prefilled: dict,
+    auto_date: bool,
+    select_options: dict,
+    relation_fields: dict | None,
+) -> tuple[dict, dict] | None:
+    """Walk the user through every field for a create/log action.
+
+    Returns (fields_dict, relations_dict) or None if the user aborts.
+    """
+    from notion_ops import fetch_relation_options   # lazy import to avoid circular
+    from datetime import date as _date
+
+    console.print(f"\n[bold yellow]⚡ {action_label}[/] — fill fields "
+                  "[dim](Enter=keep/skip, -=clear, q=abort)[/]\n")
+
+    fields: dict = {}
+
+    # ── Scalar fields ────────────────────────────────────────────────────────
+    for field_name, field_type in schema.items():
+        current = prefilled.get(field_name, "")
+
+        # Auto-fill date if applicable
+        if auto_date and field_type == "date" and field_name == "Date" and not current:
+            current = _date.today().isoformat()
+
+        # Show field prompt
+        type_hint = field_type
+        required = " [bold red]*[/]" if field_name == title_field else ""
+        if current:
+            prompt_str = f"  [cyan]{field_name}[/]{required} [dim]({type_hint}):[/] [bold][{current}][/] ▸ "
+        else:
+            prompt_str = f"  [cyan]{field_name}[/]{required} [dim]({type_hint}):[/] [dim](empty)[/] ▸ "
+
+        # Show options for select/status/multi_select
+        opts = select_options.get((db_key, field_name), [])
+        if opts and field_type in ("select", "status", "multi_select"):
+            opt_line = "    " + "  ".join(
+                f"[dim]{i}.[/]{o}" for i, o in enumerate(opts, 1)
+            )
+            console.print(opt_line)
+
+        try:
+            raw = console.input(prompt_str).strip()
+        except (EOFError, KeyboardInterrupt):
+            console.print("\n[dim]Aborted.[/]")
+            return None
+
+        if raw.lower() == "q":
+            console.print("[dim]Aborted.[/]")
+            return None
+
+        if raw == "-":
+            # Explicitly clear
+            continue
+        elif raw == "":
+            # Keep current value
+            if current:
+                fields[field_name] = current
+        else:
+            # Parse input based on type
+            if field_type in ("select", "status") and opts:
+                # Accept number or exact text
+                try:
+                    idx = int(raw)
+                    if 1 <= idx <= len(opts):
+                        fields[field_name] = opts[idx - 1]
+                    else:
+                        fields[field_name] = raw
+                except ValueError:
+                    fields[field_name] = raw
+            elif field_type == "multi_select" and opts:
+                # Comma-separated numbers or text
+                parts = [p.strip() for p in raw.split(",")]
+                values = []
+                for part in parts:
+                    try:
+                        idx = int(part)
+                        if 1 <= idx <= len(opts):
+                            values.append(opts[idx - 1])
+                        else:
+                            values.append(part)
+                    except ValueError:
+                        values.append(part)
+                fields[field_name] = values
+            elif field_type == "checkbox":
+                fields[field_name] = raw.lower() in ("y", "yes", "true", "1")
+            elif field_type == "number":
+                try:
+                    fields[field_name] = float(raw) if "." in raw else int(raw)
+                except ValueError:
+                    warn(f"  Invalid number '{raw}', skipping.")
+            elif field_type == "date":
+                if raw.lower() == "today":
+                    fields[field_name] = _date.today().isoformat()
+                else:
+                    fields[field_name] = raw
+            else:
+                fields[field_name] = raw
+
+    # ── Relation fields ──────────────────────────────────────────────────────
+    relations: dict = {}
+    if relation_fields:
+        from notion_ops import search_relation_options
+        console.print("\n  [bold dim]── Relations ──[/]")
+        result = _pick_relations(relation_fields, fetch_relation_options, search_relation_options)
+        if result is None:
+            return None
+        relations = result
+
+    # ── Title required check ─────────────────────────────────────────────────
+    if title_field not in fields:
+        console.print(f"\n  [bold red]{title_field} is required.[/]")
+        try:
+            val = console.input(f"  [cyan]{title_field}[/] ▸ ").strip()
+        except (EOFError, KeyboardInterrupt):
+            console.print("\n[dim]Aborted.[/]")
+            return None
+        if not val or val.lower() == "q":
+            console.print("[dim]Aborted.[/]")
+            return None
+        fields[title_field] = val
+
+    # ── Confirmation ─────────────────────────────────────────────────────────
+    console.print(f"\n[bold yellow]⚡ {action_label} — summary[/]")
+    for k, v in fields.items():
+        val = ", ".join(str(x) for x in v) if isinstance(v, list) else str(v)
+        console.print(f"  [dim]{k}:[/]  {val}")
+    for k, ids in relations.items():
+        console.print(f"  [dim]{k}:[/]  {len(ids)} linked")
+    console.print()
+
+    try:
+        answer = console.input("[bold]Confirm?[/] [dim](y/n)[/] → ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        console.print()
+        return None
+
+    if answer not in ("y", "yes", ""):
+        console.print("[dim]Aborted.[/]")
+        return None
+
+    return fields, relations
+
+
+def _pick_relations(relation_fields: dict[str, str],
+                    fetch_fn, search_fn) -> dict | None:
+    """Shared relation-picking logic used by both interactive_fill and interactive_relation_pick.
+    Returns {field_name: [page_ids]} or None if aborted."""
+    relations: dict = {}
+    for rel_name, target_db in relation_fields.items():
+        console.print(f"\n  [cyan]{rel_name}[/] [dim](→ {target_db})[/]")
+        try:
+            options = fetch_fn(target_db, limit=30)
+        except Exception:
+            options = []
+
+        if options:
+            for i, opt in enumerate(options, 1):
+                console.print(f"    [dim]{i}.[/] {opt['name']}")
+            console.print("    [dim](numbers to pick, text to search, Enter=skip, q=abort)[/]")
+        else:
+            console.print("    [dim](no entries found — type to search, Enter=skip, q=abort)[/]")
+
+        try:
+            raw = console.input(f"  ▸ ").strip()
+        except (EOFError, KeyboardInterrupt):
+            console.print("\n[dim]Aborted.[/]")
+            return None
+
+        if raw.lower() == "q":
+            console.print("[dim]Aborted.[/]")
+            return None
+        if raw == "" or raw == "-":
+            continue
+
+        selected_ids = []
+        parts = [p.strip() for p in raw.split(",")]
+        for part in parts:
+            try:
+                idx = int(part)
+                if 1 <= idx <= len(options):
+                    selected_ids.append(options[idx - 1]["_id"])
+                    console.print(f"    [dim]→[/] {options[idx - 1]['name']}")
+                else:
+                    warn(f"  Index {idx} out of range, skipping.")
+            except ValueError:
+                # Search by name via Notion API
+                try:
+                    search_results = search_fn(target_db, part, limit=10)
+                except Exception:
+                    search_results = []
+                if not search_results:
+                    # Fallback: local substring match
+                    search_results = [o for o in options if part.lower() in o["name"].lower()]
+                if len(search_results) == 1:
+                    selected_ids.append(search_results[0]["_id"])
+                    console.print(f"    [dim]→ matched:[/] {search_results[0]['name']}")
+                elif len(search_results) > 1:
+                    console.print(f"    [yellow]Matches for '{part}':[/]")
+                    for i, m in enumerate(search_results, 1):
+                        console.print(f"      [dim]{i}.[/] {m['name']}")
+                    try:
+                        pick = console.input("    pick # ▸ ").strip()
+                        pidx = int(pick)
+                        if 1 <= pidx <= len(search_results):
+                            selected_ids.append(search_results[pidx - 1]["_id"])
+                    except (ValueError, EOFError, KeyboardInterrupt):
+                        pass
+                else:
+                    warn(f"  No match for '{part}', skipping.")
+
+        if selected_ids:
+            relations[rel_name] = selected_ids
+
+    return relations
+
+
+def interactive_relation_pick(
+    action_label: str,
+    relation_fields: dict[str, str],
+) -> dict | None:
+    """Interactive picker for relation fields on update actions.
+    Returns {field_name: [page_ids]} or None if aborted.
+    """
+    from notion_ops import fetch_relation_options, search_relation_options
+
+    console.print(f"\n[bold yellow]⚡ {action_label}[/] — link relations "
+                  "[dim](Enter=skip, q=abort)[/]")
+    console.print("  [bold dim]── Relations ──[/]")
+
+    relations = _pick_relations(relation_fields, fetch_relation_options, search_relation_options)
+    if relations is None:
+        return None
+
+    if not relations:
+        console.print("\n  [dim]No relations selected.[/]")
+        return {}
+
+    # Summary + confirm
+    console.print(f"\n[bold yellow]⚡ {action_label} — relation summary[/]")
+    for k, ids in relations.items():
+        console.print(f"  [dim]{k}:[/]  {len(ids)} linked")
+    console.print()
+
+    try:
+        answer = console.input("[bold]Confirm?[/] [dim](y/n)[/] → ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        console.print()
+        return None
+
+    if answer not in ("y", "yes", ""):
+        console.print("[dim]Aborted.[/]")
+        return None
+
+    return relations

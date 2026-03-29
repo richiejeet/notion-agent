@@ -44,8 +44,16 @@ WRITE_ACTIONS = {
     "log_meal", "update_meal",
     "create_topic", "update_topic",
     "log_problem", "update_problem",
+    "create_deliverable", "update_deliverable",
+    "create_training_program", "update_training_program",
+    "create_tech_module", "update_tech_module",
+    "create_positioning_asset", "update_positioning_asset",
     "update_context",
 }
+
+# Actions that go through interactive field-filling instead of simple y/n confirm.
+from notion_ops import ACTION_REGISTRY, SELECT_OPTIONS, RELATION_FIELDS, UPDATE_REGISTRY
+CREATE_ACTIONS = set(ACTION_REGISTRY.keys())
 
 
 # ── Dispatcher ─────────────────────────────────────────────────────────────────
@@ -69,7 +77,7 @@ def dispatch(action: dict) -> None:
             ui.error(f"Project not found: {name!r}")
             return
         ui.matched("project", project.get("Project", name))
-        result = nc.update_project(project["_id"], updates)
+        result = nc.update_project(project["_id"], updates, relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -79,7 +87,7 @@ def dispatch(action: dict) -> None:
 
     # ── create_project ────────────────────────────────────────────────────────
     elif act == "create_project":
-        result = nc.create_project(action.get("fields", {}))
+        result = nc.create_project(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -92,7 +100,7 @@ def dispatch(action: dict) -> None:
 
     # ── create_task ───────────────────────────────────────────────────────────
     elif act == "create_task":
-        result = nc.create_task(action.get("fields", {}))
+        result = nc.create_task(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -119,7 +127,7 @@ def dispatch(action: dict) -> None:
             ui.error(f"Task not found: {name!r}")
             return
         ui.matched("task", task.get("Task", name))
-        result = nc.update_task(task["_id"], action.get("updates", {}))
+        result = nc.update_task(task["_id"], action.get("updates", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -127,7 +135,7 @@ def dispatch(action: dict) -> None:
 
     # ── add_daily_log ─────────────────────────────────────────────────────────
     elif act == "add_daily_log":
-        result = nc.add_daily_log(action.get("fields", {}))
+        result = nc.add_daily_log(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -140,7 +148,7 @@ def dispatch(action: dict) -> None:
             ui.error("No daily log entry for today. Create one first:")
             ui.info('  python agent.py "add daily log for today"')
             return
-        result = nc.update_daily_log(today_log["_id"], action.get("updates", {}))
+        result = nc.update_daily_log(today_log["_id"], action.get("updates", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -153,7 +161,7 @@ def dispatch(action: dict) -> None:
 
     # ── log_study_session ─────────────────────────────────────────────────────
     elif act == "log_study_session":
-        result = nc.log_study_session(action.get("fields", {}))
+        result = nc.log_study_session(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -166,7 +174,7 @@ def dispatch(action: dict) -> None:
 
     # ── log_issue ─────────────────────────────────────────────────────────────
     elif act == "log_issue":
-        result = nc.log_issue(action.get("fields", {}))
+        result = nc.log_issue(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -179,7 +187,7 @@ def dispatch(action: dict) -> None:
 
     # ── add_idea ──────────────────────────────────────────────────────────────
     elif act == "add_idea":
-        result = nc.add_idea(action.get("fields", {}))
+        result = nc.add_idea(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -198,7 +206,7 @@ def dispatch(action: dict) -> None:
             ui.error(f"Issue not found: {name!r}")
             return
         ui.matched("issue", issue.get("Issue", name))
-        result = nc.update_issue(issue["_id"], action.get("updates", {}))
+        result = nc.update_issue(issue["_id"], action.get("updates", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -217,7 +225,7 @@ def dispatch(action: dict) -> None:
             ui.error(f"Idea not found: {name!r}")
             return
         ui.matched("idea", idea.get("Idea", name))
-        result = nc.update_idea(idea["_id"], action.get("updates", {}))
+        result = nc.update_idea(idea["_id"], action.get("updates", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -225,7 +233,7 @@ def dispatch(action: dict) -> None:
 
     # ── log_gym_session ──────────────────────────────────────────────────────
     elif act == "log_gym_session":
-        result = nc.log_gym_session(action.get("fields", {}))
+        result = nc.log_gym_session(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -243,7 +251,7 @@ def dispatch(action: dict) -> None:
 
     # ── log_swimming ─────────────────────────────────────────────────────────
     elif act == "log_swimming":
-        result = nc.log_swimming(action.get("fields", {}))
+        result = nc.log_swimming(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -256,7 +264,7 @@ def dispatch(action: dict) -> None:
 
     # ── log_identity ─────────────────────────────────────────────────────────
     elif act == "log_identity":
-        result = nc.log_identity(action.get("fields", {}))
+        result = nc.log_identity(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -269,7 +277,7 @@ def dispatch(action: dict) -> None:
 
     # ── create_archetype ─────────────────────────────────────────────────────
     elif act == "create_archetype":
-        result = nc.create_archetype(action.get("fields", {}))
+        result = nc.create_archetype(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -283,7 +291,7 @@ def dispatch(action: dict) -> None:
             ui.error(f"Archetype not found: {name!r}")
             return
         ui.matched("archetype", arch.get("Archetype", name))
-        result = nc.update_archetype(arch["_id"], action.get("updates", {}))
+        result = nc.update_archetype(arch["_id"], action.get("updates", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -296,7 +304,7 @@ def dispatch(action: dict) -> None:
 
     # ── log_meal ─────────────────────────────────────────────────────────────
     elif act == "log_meal":
-        result = nc.log_meal(action.get("fields", {}))
+        result = nc.log_meal(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -310,7 +318,7 @@ def dispatch(action: dict) -> None:
             ui.error(f"Meal not found: {name!r}")
             return
         ui.matched("meal", meal.get("Meal", name))
-        result = nc.update_meal(meal["_id"], action.get("updates", {}))
+        result = nc.update_meal(meal["_id"], action.get("updates", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -323,7 +331,7 @@ def dispatch(action: dict) -> None:
 
     # ── create_topic ─────────────────────────────────────────────────────────
     elif act == "create_topic":
-        result = nc.create_topic(action.get("fields", {}))
+        result = nc.create_topic(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -337,7 +345,7 @@ def dispatch(action: dict) -> None:
             ui.error(f"Topic not found: {name!r}")
             return
         ui.matched("topic", topic.get("Topic", name))
-        result = nc.update_topic(topic["_id"], action.get("updates", {}))
+        result = nc.update_topic(topic["_id"], action.get("updates", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -350,7 +358,7 @@ def dispatch(action: dict) -> None:
 
     # ── log_problem ──────────────────────────────────────────────────────────
     elif act == "log_problem":
-        result = nc.log_problem(action.get("fields", {}))
+        result = nc.log_problem(action.get("fields", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -364,7 +372,7 @@ def dispatch(action: dict) -> None:
             ui.error(f"Problem not found: {name!r}")
             return
         ui.matched("problem", prob.get("Problem Name", name))
-        result = nc.update_problem(prob["_id"], action.get("updates", {}))
+        result = nc.update_problem(prob["_id"], action.get("updates", {}), relations=action.get("_relations"))
         if "error" in result:
             ui.error(result["error"])
         else:
@@ -374,6 +382,114 @@ def dispatch(action: dict) -> None:
     elif act == "query_problems":
         problems = nc.list_problems(filters=action.get("filters"))
         ui.print_problems(problems)
+
+    # ── create_deliverable ──────────────────────────────────────────────────
+    elif act == "create_deliverable":
+        result = nc.create_deliverable(action.get("fields", {}), relations=action.get("_relations"))
+        if "error" in result:
+            ui.error(result["error"])
+        else:
+            ui.success("Deliverable created", url=result["url"])
+
+    # ── update_deliverable ─────────────────────────────────────────────────
+    elif act == "update_deliverable":
+        name = action.get("deliverable_name", "")
+        item = nc.find_deliverable(name)
+        if not item:
+            ui.error(f"Deliverable not found: {name!r}")
+            return
+        ui.matched("deliverable", item.get("Deliverable", name))
+        result = nc.update_deliverable(item["_id"], action.get("updates", {}), relations=action.get("_relations"))
+        if "error" in result:
+            ui.error(result["error"])
+        else:
+            ui.success(f"Deliverable updated: {', '.join(result['updated'])}")
+
+    # ── query_deliverables ─────────────────────────────────────────────────
+    elif act == "query_deliverables":
+        items = nc.list_deliverables(filters=action.get("filters"))
+        ui.print_generic_list(items, title="Deliverables")
+
+    # ── create_training_program ────────────────────────────────────────────
+    elif act == "create_training_program":
+        result = nc.create_training_program(action.get("fields", {}), relations=action.get("_relations"))
+        if "error" in result:
+            ui.error(result["error"])
+        else:
+            ui.success("Training program created", url=result["url"])
+
+    # ── update_training_program ────────────────────────────────────────────
+    elif act == "update_training_program":
+        name = action.get("training_program_name", "")
+        item = nc.find_training_program(name)
+        if not item:
+            ui.error(f"Training program not found: {name!r}")
+            return
+        ui.matched("training program", item.get("Program Name", name))
+        result = nc.update_training_program(item["_id"], action.get("updates", {}), relations=action.get("_relations"))
+        if "error" in result:
+            ui.error(result["error"])
+        else:
+            ui.success(f"Training program updated: {', '.join(result['updated'])}")
+
+    # ── query_training_programs ────────────────────────────────────────────
+    elif act == "query_training_programs":
+        items = nc.list_training_programs(filters=action.get("filters"))
+        ui.print_generic_list(items, title="Training Programs")
+
+    # ── create_tech_module ─────────────────────────────────────────────────
+    elif act == "create_tech_module":
+        result = nc.create_tech_module(action.get("fields", {}), relations=action.get("_relations"))
+        if "error" in result:
+            ui.error(result["error"])
+        else:
+            ui.success("Tech module created", url=result["url"])
+
+    # ── update_tech_module ─────────────────────────────────────────────────
+    elif act == "update_tech_module":
+        name = action.get("tech_module_name", "")
+        item = nc.find_tech_module(name)
+        if not item:
+            ui.error(f"Tech module not found: {name!r}")
+            return
+        ui.matched("tech module", item.get("Module", name))
+        result = nc.update_tech_module(item["_id"], action.get("updates", {}), relations=action.get("_relations"))
+        if "error" in result:
+            ui.error(result["error"])
+        else:
+            ui.success(f"Tech module updated: {', '.join(result['updated'])}")
+
+    # ── query_tech_modules ─────────────────────────────────────────────────
+    elif act == "query_tech_modules":
+        items = nc.list_tech_modules(filters=action.get("filters"))
+        ui.print_generic_list(items, title="Tech Modules")
+
+    # ── create_positioning_asset ───────────────────────────────────────────
+    elif act == "create_positioning_asset":
+        result = nc.create_positioning_asset(action.get("fields", {}), relations=action.get("_relations"))
+        if "error" in result:
+            ui.error(result["error"])
+        else:
+            ui.success("Positioning asset created", url=result["url"])
+
+    # ── update_positioning_asset ───────────────────────────────────────────
+    elif act == "update_positioning_asset":
+        name = action.get("positioning_asset_name", "")
+        item = nc.find_positioning_asset(name)
+        if not item:
+            ui.error(f"Positioning asset not found: {name!r}")
+            return
+        ui.matched("positioning asset", item.get("Asset Name", name))
+        result = nc.update_positioning_asset(item["_id"], action.get("updates", {}), relations=action.get("_relations"))
+        if "error" in result:
+            ui.error(result["error"])
+        else:
+            ui.success(f"Positioning asset updated: {', '.join(result['updated'])}")
+
+    # ── query_positioning_assets ───────────────────────────────────────────
+    elif act == "query_positioning_assets":
+        items = nc.list_positioning_assets(filters=action.get("filters"))
+        ui.print_generic_list(items, title="Positioning Assets")
 
     # ── workspace_status ──────────────────────────────────────────────────────
     elif act == "workspace_status":
@@ -725,13 +841,62 @@ def chat_mode() -> None:
         ui.print_action(action)
 
         # ── Confirmation gate ──────────────────────────────────────────────────
-        if act in WRITE_ACTIONS:
-            if not ui.confirm(action):
-                # Record rejection in history so LLM knows on next turn
+        if act in CREATE_ACTIONS:
+            db_key, schema, title_field, auto_date = ACTION_REGISTRY[act]
+            fill_result = ui.interactive_fill(
+                action_label=ui._WRITE_LABELS.get(act, act),
+                schema=schema, db_key=db_key, title_field=title_field,
+                prefilled=action.get("fields", {}),
+                auto_date=auto_date,
+                select_options=SELECT_OPTIONS,
+                relation_fields=RELATION_FIELDS.get(db_key),
+            )
+            if fill_result is None:
                 history.append({"role": "user",      "content": command})
                 history.append({"role": "assistant",  "content": json.dumps({k: v for k, v in action.items() if k != "_command"})})
                 history.append({"role": "user",       "content": "[The user rejected this action. It was NOT performed.]"})
                 ui.info("Aborted — nothing written.")
+                ui.chat_timing(t_llm_end - t_llm_start)
+                continue
+            action["fields"], action["_relations"] = fill_result
+        elif act in WRITE_ACTIONS:
+            has_scalar = bool(action.get("updates") or action.get("fact") or act == "complete_task")
+            has_rels = bool(action.get("link_relations"))
+
+            # Scalar confirm (skip if only relation links requested)
+            if has_scalar:
+                if not ui.confirm(action):
+                    history.append({"role": "user",      "content": command})
+                    history.append({"role": "assistant",  "content": json.dumps({k: v for k, v in action.items() if k != "_command"})})
+                    history.append({"role": "user",       "content": "[The user rejected this action. It was NOT performed.]"})
+                    ui.info("Aborted — nothing written.")
+                    ui.chat_timing(t_llm_end - t_llm_start)
+                    continue
+
+            # Relation picker (if link_relations present)
+            if has_rels:
+                db_key = UPDATE_REGISTRY.get(act)
+                if db_key:
+                    available = RELATION_FIELDS.get(db_key, {})
+                    requested = action["link_relations"]
+                    show = {k: v for k, v in available.items() if k in requested}
+                    if show:
+                        rels = ui.interactive_relation_pick(
+                            action_label=ui._WRITE_LABELS.get(act, act),
+                            relation_fields=show,
+                        )
+                        if rels is None:
+                            history.append({"role": "user",      "content": command})
+                            history.append({"role": "assistant",  "content": json.dumps({k: v for k, v in action.items() if k != "_command"})})
+                            history.append({"role": "user",       "content": "[The user rejected this action. It was NOT performed.]"})
+                            ui.info("Aborted — nothing written.")
+                            ui.chat_timing(t_llm_end - t_llm_start)
+                            continue
+                        action["_relations"] = rels
+
+            # If no scalar updates and no relations were picked, nothing to do
+            if not has_scalar and not action.get("_relations"):
+                ui.info("No changes to make.")
                 ui.chat_timing(t_llm_end - t_llm_start)
                 continue
 
@@ -880,10 +1045,67 @@ def main():
 
     ui.print_action(action)
 
-    # 4. Confirmation gate — all write actions need approval
-    if action.get("action") in WRITE_ACTIONS:
-        if not ui.confirm(action):
+    # 4. Confirmation gate — create actions get interactive fill, others get y/n
+    act_name = action.get("action", "")
+    if act_name in CREATE_ACTIONS:
+        db_key, schema, title_field, auto_date = ACTION_REGISTRY[act_name]
+        result = ui.interactive_fill(
+            action_label=ui._WRITE_LABELS.get(act_name, act_name),
+            schema=schema, db_key=db_key, title_field=title_field,
+            prefilled=action.get("fields", {}),
+            auto_date=auto_date,
+            select_options=SELECT_OPTIONS,
+            relation_fields=RELATION_FIELDS.get(db_key),
+        )
+        if result is None:
             ui.info("Aborted — nothing was written to Notion.")
+            ui.print_timing({
+                "workspace": t_workspace - t_start,
+                "llm":       t_llm - t_workspace,
+                "total":     time.time() - t_start,
+            })
+            return
+        action["fields"], action["_relations"] = result
+    elif act_name in WRITE_ACTIONS:
+        has_scalar = bool(action.get("updates") or action.get("fact") or act_name == "complete_task")
+        has_rels = bool(action.get("link_relations"))
+
+        # Scalar confirm (skip if only relation links requested)
+        if has_scalar:
+            if not ui.confirm(action):
+                ui.info("Aborted — nothing was written to Notion.")
+                ui.print_timing({
+                    "workspace": t_workspace - t_start,
+                    "llm":       t_llm - t_workspace,
+                    "total":     time.time() - t_start,
+                })
+                return
+
+        # Relation picker (if link_relations present)
+        if has_rels:
+            db_key = UPDATE_REGISTRY.get(act_name)
+            if db_key:
+                available = RELATION_FIELDS.get(db_key, {})
+                requested = action["link_relations"]
+                show = {k: v for k, v in available.items() if k in requested}
+                if show:
+                    rels = ui.interactive_relation_pick(
+                        action_label=ui._WRITE_LABELS.get(act_name, act_name),
+                        relation_fields=show,
+                    )
+                    if rels is None:
+                        ui.info("Aborted — nothing was written to Notion.")
+                        ui.print_timing({
+                            "workspace": t_workspace - t_start,
+                            "llm":       t_llm - t_workspace,
+                            "total":     time.time() - t_start,
+                        })
+                        return
+                    action["_relations"] = rels
+
+        # If no scalar updates and no relations were picked, nothing to do
+        if not has_scalar and not action.get("_relations"):
+            ui.info("No changes to make.")
             ui.print_timing({
                 "workspace": t_workspace - t_start,
                 "llm":       t_llm - t_workspace,

@@ -83,6 +83,7 @@ _SCHEMA_SECTIONS: dict[str, str] = {
    Repo/Link         url
    Last Updated      date (YYYY-MM-DD)
    Ethics flags      multi_select: Privacy | Bias | Safety | Transparency | Data Usage | Consent | Accessibility | Explainability
+   Relation fields:  Engagements, Topics, Tasks, Milestones (→Deliverables), Tech Module, Positioning Assets
    \u26a0\ufe0f  "Deadline" is a computed rollup \u2014 cannot be set. Map deadline requests to "Last Updated".\
 """,
 
@@ -94,7 +95,8 @@ _SCHEMA_SECTIONS: dict[str, str] = {
    Area              multi_select: Work | Study | Projects | People | Home | Money | Body | Psych
    Time Estimate     select: "Quick (<15min)" | "Short (15-30min)" | "Medium (30-60min)" | "Long (1-2hrs)" | "Extended (>2hrs)"
    Due               date (YYYY-MM-DD)
-   Notes             rich_text\
+   Notes             rich_text
+   Relation fields:  Project, Engagements, Day (→Daily Log), Study Sessions, Deliverables\
 """,
 
     "daily_log": """\
@@ -108,7 +110,8 @@ _SCHEMA_SECTIONS: dict[str, str] = {
    Main Intent       rich_text
    Mood Snapshot     select: Up | OK | Low | Anxious | Angry | Numb
    Big 3 Done?       checkbox (true/false)
-   Logged-out Time   date (YYYY-MM-DD or datetime — set to "now" at end of day)\
+   Logged-out Time   date (YYYY-MM-DD or datetime — set to "now" at end of day)
+   Relation fields:  Tasks, Study Sessions, Gym Sessions, Swimming Sessions, Identity Log, Food\
 """,
 
     "study_sessions": """\
@@ -119,7 +122,8 @@ _SCHEMA_SECTIONS: dict[str, str] = {
    Depth Level       select: Light | Medium | Deep
    Duration          number (minutes)
    Output Produced   select: Derivation | Notes | Code | Practice
-   Reflection        rich_text\
+   Reflection        rich_text
+   Relation fields:  Topics Covered (→Topics), Linked Tasks (→Tasks), Problem Practice, Daily Log\
 """,
 
     "issues": """\
@@ -130,7 +134,8 @@ _SCHEMA_SECTIONS: dict[str, str] = {
    Type              select: Bug | "Feature Request" | Regression | Performance | Docs | Question
    Notes             rich_text
    Date Reported     date
-   Target Resolution date\
+   Target Resolution date
+   Relation fields:  Project, Tasks, Deliverable\
 """,
 
     "ideas": """\
@@ -170,7 +175,8 @@ _SCHEMA_SECTIONS: dict[str, str] = {
    Perceived Effort  select: Easy | Moderate | Hard | "Very Hard"
    Personal Record   checkbox
    Notes             rich_text
-   Date              date\
+   Date              date
+   Relation fields:  Gym Exercises, Daily Log, Training Programs\
 """,
 
     "gym_exercises": """\
@@ -203,7 +209,8 @@ _SCHEMA_SECTIONS: dict[str, str] = {
     Breathing Difficulty       select: None | Slight | Moderate | High | "Very High"
     Fast day                   checkbox
     Notes                      rich_text
-    Date                       date\
+    Date                       date
+    Relation fields:           Daily Log, Training Programs\
 """,
 
     "identity_log": """\
@@ -215,7 +222,8 @@ _SCHEMA_SECTIONS: dict[str, str] = {
     Lesson            rich_text
     Energy Level      number (1-5)
     Alignment Score   number (1-5)
-    Date              date\
+    Date              date
+    Relation fields:  Archetype, Daily Log\
 """,
 
     "archetypes": """\
@@ -227,7 +235,8 @@ _SCHEMA_SECTIONS: dict[str, str] = {
     Risks               rich_text
     Activation Triggers rich_text
     Control Strategies  rich_text
-    Last Observed       date\
+    Last Observed       date
+    Relation fields:    Identity Log\
 """,
 
     "food_planner": """\
@@ -243,7 +252,8 @@ _SCHEMA_SECTIONS: dict[str, str] = {
     Go-To Meal          checkbox
     MyFitnessPal Entry  url
     Notes               rich_text
-    Last Made           date\
+    Last Made           date
+    Relation fields:    Daily Log\
 """,
 
     "topics": """\
@@ -256,6 +266,7 @@ _SCHEMA_SECTIONS: dict[str, str] = {
     Priority          select: High | Medium | Low
     Resources         url
     Notes             rich_text
+    Relation fields:  Study Sessions, Problem Practice, Projects (Master) (→Projects)
     ⚠️  "Last Studied" and "Total Hours" are rollups — read-only.\
 """,
 
@@ -268,7 +279,63 @@ _SCHEMA_SECTIONS: dict[str, str] = {
     Mistake Type      select: Conceptual | Implementation | Careless
     Time Taken        number (minutes)
     Solution Notes    rich_text
-    Revisit Date      date\
+    Revisit Date      date
+    Relation fields:  Topic (→Topics), Linked Project (→Projects), Study Sessions\
+""",
+
+    "deliverables": """\
+16. DELIVERABLES
+    Deliverable       title
+    Status            status: "Not started" | "In progress" | Done | Blocked
+    Type              select: MVP | Demo | "Write-up" | Refactor | Release | Experiment | Doc
+    Owner             select: Me | "Team Member" | Manager | Client | "External Partner" | Unassigned | rj
+    Definition of Done  rich_text
+    Notes             rich_text
+    Artifacts/Links   url
+    Relation fields:  Project, Tasks, Dependencies (→Deliverables), Positioning Assets
+    ⚠️  "Due" is a rollup — read-only.\
+""",
+
+    "training_programs": """\
+17. TRAINING PROGRAMS
+    Program Name      title
+    Status            status: "Not Started" | "In Progress" | Paused | Completed
+    Focus             select: Strength | Cardio | Flexibility | "Weight Loss" | "Muscle Building" | Endurance | Mobility | Power | Hybrid | Cutting
+    Duration Weeks    number
+    Start Date        date
+    End Date          date
+    Goal              rich_text
+    Notes             rich_text
+    Relation fields:  Gym Sessions, Swimming Sessions\
+""",
+
+    "tech_modules": """\
+18. TECH MODULES
+    Module            title
+    Status            status: Idea | Active | Stable | Deprecated
+    Category          select: Template | Library | Service | CLI | Notebook | Docs | Script
+    Stack             multi_select: Python | JavaScript | C++ | Java | React | Node.js | TensorFlow | SQL | Git | pandas | scikit-learn | NumPy | SciPy | pytest | Typer | ...
+    Testing Level     select: None | Minimal | Basic | Good | Solid | Comprehensive
+    Interface         rich_text
+    Documentation     url
+    Repo / Path       url
+    Notes             rich_text
+    Last Updated      date
+    Relation fields:  Projects, Dependencies (→Tech Modules)\
+""",
+
+    "positioning_assets": """\
+19. POSITIONING ASSETS
+    Asset Name        title
+    Status            status: Planned | Building | Published
+    Asset Type        select: Repo | "Case Study" | Demo | Report
+    Target Use        select: Upwork | MSDSM | Portfolio | Mixed
+    Impact Level      select: High | Medium | Low
+    Tags              multi_select: "ML Evaluation" | Optimization | Forecasting | "Financial ML" | "Linear Algebra" | Probability | "Causal Inference" | "Deep Learning" | "Production ML" | "Data Engineering" | Ethics
+    Proof Link        url
+    Notes             rich_text
+    Last Updated      date
+    Relation fields:  Project, Deliverables, Engagements\
 """,
 }
 
@@ -278,18 +345,18 @@ _ACTIONS_AND_RULES = """\
 
 --- Projects ---
 query_projects        → list/filter projects. Use "filters": {field: value}
-update_project        → update a project. Requires "project_name" + "updates": {field: value}
+update_project        → update a project. Requires "project_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 create_project        → new project. Use "fields": {field: value}
 
 --- Tasks ---
 query_tasks           → list/filter tasks. Use "filters": {field: value}. For date filters use {"Due": {"on_or_after": "...", "on_or_before": "..."}}
 create_task           → new task. Use "fields": {"Task": "name", ...}
 complete_task         → mark task done. Requires "task_name"
-update_task           → update a task. Requires "task_name" + "updates": {field: value}
+update_task           → update a task. Requires "task_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 
 --- Daily Log ---
 add_daily_log         → new daily log entry. Use "fields": {field: value}
-update_daily_log      → update TODAY's log entry. Use "updates": {field: value}
+update_daily_log      → update TODAY's log entry. Use "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 query_daily_log       → list recent log entries. Use "filters": {field: value} for filtering (e.g. {"Mood Snapshot": "Low"}, {"Energy (1–5)": {"greater_than_or_equal_to": 4}})
 
 --- Study Sessions ---
@@ -299,12 +366,12 @@ query_study_sessions  → list recent study sessions. Use "filters": {field: val
 --- Issues ---
 log_issue             → log a bug/issue. Use "fields": {field: value}
 query_issues          → list issues. Use "filters": {field: value} (e.g. {"Severity": "S1 (Critical)"})
-update_issue          → update an issue. Requires "issue_name" + "updates": {field: value}
+update_issue          → update an issue. Requires "issue_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 
 --- Ideas ---
 add_idea              → capture idea. Use "fields": {"Idea": "...", ...}
 query_ideas           → list/filter ideas. Use "filters": {field: value}
-update_idea           → update an idea. Requires "idea_name" + "updates": {field: value}
+update_idea           → update an idea. Requires "idea_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 
 --- Engagements ---
 query_engagements     → list engagements. Use "filters": {field: value}
@@ -324,23 +391,43 @@ query_identity_log    → list recent identity entries. Use "filters": {field: v
 
 --- Archetypes ---
 create_archetype      → create new archetype. Use "fields": {"Archetype Name": "...", ...}
-update_archetype      → update archetype. Requires "archetype_name" + "updates": {field: value}
+update_archetype      → update archetype. Requires "archetype_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 query_archetypes      → list archetypes. Use "filters": {field: value}
 
 --- Food ---
 log_meal              → log a meal. Use "fields": {"Meal Name": "...", "Meal Type": "Lunch", ...}
-update_meal           → update a meal. Requires "meal_name" + "updates": {field: value}
+update_meal           → update a meal. Requires "meal_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 query_meals           → list meals. Use "filters": {field: value}
 
 --- Topics ---
 create_topic          → add a new topic. Use "fields": {"Topic": "...", ...}
-update_topic          → update a topic. Requires "topic_name" + "updates": {field: value}
+update_topic          → update a topic. Requires "topic_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 query_topics          → list topics. Use "filters": {field: value}
 
 --- Problems ---
 log_problem           → log a problem practice. Use "fields": {"Problem Name": "...", ...}
-update_problem        → update a problem. Requires "problem_name" + "updates": {field: value}
+update_problem        → update a problem. Requires "problem_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 query_problems        → list problems. Use "filters": {field: value}
+
+--- Deliverables ---
+create_deliverable    → new deliverable. Use "fields": {"Deliverable": "name", ...}
+update_deliverable    → update a deliverable. Requires "deliverable_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
+query_deliverables    → list deliverables. Use "filters": {field: value}
+
+--- Training Programs ---
+create_training_program → new training program. Use "fields": {"Program Name": "name", ...}
+update_training_program → update a training program. Requires "training_program_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
+query_training_programs → list training programs. Use "filters": {field: value}
+
+--- Tech Modules ---
+create_tech_module    → new tech module. Use "fields": {"Module": "name", ...}
+update_tech_module    → update a tech module. Requires "tech_module_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
+query_tech_modules    → list tech modules. Use "filters": {field: value}
+
+--- Positioning Assets ---
+create_positioning_asset → new positioning asset. Use "fields": {"Asset Name": "name", ...}
+update_positioning_asset → update a positioning asset. Requires "positioning_asset_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
+query_positioning_assets → list positioning assets. Use "filters": {field: value}
 
 --- System ---
 workspace_status      → show dashboard: active projects + tasks + today's log (no params needed)
@@ -362,9 +449,12 @@ Return ONLY a JSON object. No explanation, no markdown fences.
   "issue_name": "<fuzzy name>",    "idea_name": "<fuzzy name>",
   "archetype_name": "<fuzzy name>","meal_name": "<fuzzy name>",
   "topic_name": "<fuzzy name>",    "problem_name": "<fuzzy name>",
+  "deliverable_name": "<fuzzy name>", "training_program_name": "<fuzzy name>",
+  "tech_module_name": "<fuzzy name>", "positioning_asset_name": "<fuzzy name>",
   "fields": {<field: value>},
   "updates": {<field: value>},
-  "filters": {<field: value>}
+  "filters": {<field: value>},
+  "link_relations": ["<relation field name>", ...]
 }
 Omit keys not needed for the action.
 
@@ -375,6 +465,7 @@ Omit keys not needed for the action.
 - For number comparisons use {"greater_than_or_equal_to": N} or {"less_than_or_equal_to": N}
 - For "Energy (1–5)" use the en-dash character: Energy (1–5)
 - For update_daily_log / complete_task — these always operate on today's data, no date needed
+- To add/edit relation links (e.g. "add tasks to daily log", "link project to task"), use "link_relations": ["field_name"]. Do NOT put values for relation fields — the agent will show a picker. Field names must exactly match the "Relation fields" listed in the schema.
 - Return raw JSON only
 - CRITICAL: For advisory/planning questions ("what should I work on", "what's next", "prioritize",
   "what do I do", "give me a plan", "how's my week", "am I on track") — ALWAYS use action="suggest".
@@ -423,6 +514,14 @@ _KEYWORD_MAP: list[tuple[str, set[str]]] = [
     (r"\b(topic|knowledge|mastery|subdomain|layer|math|linear algebra|deep learning)\b", {"topics"}),
     # Problems
     (r"\b(problem|practice|leetcode|solved|unsolved|revisit|difficulty)\b", {"problem_practice"}),
+    # Deliverables
+    (r"\b(deliverable|milestone|artifact|definition of done)\b", {"deliverables"}),
+    # Training Programs
+    (r"\b(training program|program|training plan|cutting|muscle building)\b", {"training_programs"}),
+    # Tech Modules
+    (r"\b(tech module|module|template|library|service|stack|testing level)\b", {"tech_modules"}),
+    # Positioning Assets
+    (r"\b(positioning|asset|case study|portfolio|upwork|proof link|impact level)\b", {"positioning_assets"}),
 ]
 
 # Broad commands that need ALL schemas (no pruning)
@@ -453,6 +552,7 @@ _SECTION_ORDER = [
     "projects", "tasks", "daily_log", "study_sessions", "issues", "ideas",
     "engagements", "gym_sessions", "gym_exercises", "swimming",
     "identity_log", "archetypes", "food_planner", "topics", "problem_practice",
+    "deliverables", "training_programs", "tech_modules", "positioning_assets",
 ]
 
 

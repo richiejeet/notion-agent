@@ -26,6 +26,10 @@
    - [Food Planner](#food-planner)
    - [Topics](#topics)
    - [Problem Practice](#problem-practice)
+   - [Deliverables](#deliverables)
+   - [Training Programs](#training-programs)
+   - [Tech Modules](#tech-modules)
+   - [Positioning Assets](#positioning-assets)
 6. [Advisory Commands](#6-advisory-commands)
 7. [Teaching the Agent](#7-teaching-the-agent)
 8. [Utility Commands](#8-utility-commands)
@@ -65,7 +69,8 @@ You type a sentence
     → Agent loads your command history (learns your shorthand)
     → Ollama (local LLM) interprets your intent → returns a structured action
     → You see a preview of what will happen
-    → For writes: you confirm with y/n
+    → For creates/logs: interactive field-filling walkthrough (see §9)
+    → For other writes: you confirm with y/n
     → Agent executes against Notion API
     → Result displayed with timing
 ```
@@ -129,7 +134,7 @@ agent → [knows "the first one" = financial_ml_lab from context]
 
 ## 5. Database Guide
 
-The agent is connected to **16 databases** in your LifeHQ workspace. Here's every command you can run, organized by database.
+The agent is connected to **20 databases** in your LifeHQ workspace. Here's every command you can run, organized by database.
 
 ---
 
@@ -444,6 +449,86 @@ python agent.py "update problem: Two Sum, time taken 10"
 
 ---
 
+### Deliverables
+
+Track milestones and deliverables tied to projects.
+
+**Read:**
+```bash
+python agent.py "show deliverables"
+python agent.py "show in-progress deliverables"
+```
+
+**Write:**
+```bash
+python agent.py "create deliverable: MVP demo, type Prototype, owner rj"
+python agent.py "update deliverable: MVP demo, status Done"
+```
+
+**Key fields:** Deliverable (name), Status (status), Type (select), Owner (select), Definition of Done (text), Notes (text), Artifacts/Links (url)
+
+---
+
+### Training Programs
+
+Define and track structured training programs for gym and swimming.
+
+**Read:**
+```bash
+python agent.py "show training programs"
+python agent.py "show active training programs"
+```
+
+**Write:**
+```bash
+python agent.py "create training program: Push Pull Legs, focus Strength, duration 12 weeks"
+python agent.py "update training program: Push Pull Legs, status Completed"
+```
+
+**Key fields:** Program Name (name), Status (status), Focus (select), Duration Weeks (number), Start Date (date), End Date (date), Goal (text), Notes (text)
+
+---
+
+### Tech Modules
+
+Track reusable tech components, libraries, and modules across projects.
+
+**Read:**
+```bash
+python agent.py "show tech modules"
+python agent.py "show modules in Backend category"
+```
+
+**Write:**
+```bash
+python agent.py "create tech module: auth-service, category Backend, stack Python,FastAPI"
+python agent.py "update tech module: auth-service, status Production"
+```
+
+**Key fields:** Module (name), Status (status), Category (select), Stack (multi-select), Testing Level (select), Interface (text), Documentation (url), Repo / Path (url), Notes (text), Last Updated (date)
+
+---
+
+### Positioning Assets
+
+Track career positioning assets — portfolio pieces, case studies, talks, etc.
+
+**Read:**
+```bash
+python agent.py "show positioning assets"
+python agent.py "show high impact positioning assets"
+```
+
+**Write:**
+```bash
+python agent.py "create positioning asset: ML pipeline case study, type Case Study, target use Portfolio"
+python agent.py "update positioning asset: ML pipeline case study, status Published"
+```
+
+**Key fields:** Asset Name (name), Status (status), Asset Type (select), Target Use (select), Impact Level (select), Tags (multi-select), Proof Link (url), Notes (text), Last Updated (date)
+
+---
+
 ## 6. Advisory Commands
 
 These commands read your workspace and give you AI-powered recommendations. No data is modified.
@@ -522,20 +607,128 @@ python agent.py --chat
 
 ## 9. Write Confirmation
 
-Any command that **creates or modifies** data in Notion shows a preview and asks for confirmation:
+Any command that **modifies** data in Notion requires confirmation before executing. There are two flows depending on the action type.
+
+### Interactive field-filling (create/log actions)
+
+When you **create a new entry** (project, task, log, session, etc.), the agent walks you through every field in the database — including relation fields. The LLM pre-fills whatever it understood from your command; you review and adjust each field.
 
 ```
-  ⚡ action: update_project  project name: financial_ml_lab
+⚡ Log gym session — fill fields (Enter=keep/skip, -=clear, q=abort)
 
-  ┌─ Confirm: Update project ─────────────────────┐
-  │  Project:  financial_ml_lab                     │
-  │  Updates:  {"Status": "Polish"}                 │
-  │                                                 │
-  │  Proceed? (y/n)                                 │
-  └─────────────────────────────────────────────────┘
+    1.Push  2.Pull  3.Legs  4.Core  5.Full Body
+  Session (title) *: [Push day] ▸
+  Focus (select): [Push] ▸ 1
+  Duration (mins) (number): [60] ▸
+  Energy Level (select): (empty) ▸ 3
+    1.Low  2.Medium  3.High
+  Perceived Effort (select): [Hard] ▸
+  Personal Record (checkbox): (empty) ▸ n
+  Notes (text): (empty) ▸ felt good
+  Date (date): [2026-03-29] ▸
+
+  ── Relations ──
+
+  Gym Exercises (→ gym_exercises)
+    1. Bench Press
+    2. Overhead Press
+    3. Incline DB Press
+    ...
+    (enter numbers comma-separated, or type name to search, n=new)
+  ▸ 1,3
+
+⚡ Log gym session — summary
+  Session:  Push day
+  Focus:  Push
+  Duration:  60
+  ...
+  Gym Exercises:  2 linked
+
+Confirm? (y/n) → y
 ```
 
-Type `y` to proceed, `n` or just hit Enter to abort. Nothing touches Notion until you confirm.
+**Controls:**
+| Input | Effect |
+|-------|--------|
+| `Enter` | Keep the pre-filled value, or skip if empty |
+| `-` | Clear the field |
+| `q` | Abort — nothing is written |
+| Number (e.g. `2`) | Pick from the numbered options list |
+| `1,3,5` | Select multiple (for multi-select or relation fields) |
+| Text | Set the field to that text, or search relations by name |
+| `y`/`n` | For checkbox fields |
+| `today` | Shortcut for today's date |
+
+**Relation fields** show a numbered list of existing entries from the target database. You can pick by number, search by typing a name, or skip. Multiple selections are comma-separated.
+
+Two-way relations work from either side. For example, the Tasks↔Projects link can be set when creating a task (pick a project) or when creating a project (pick tasks). The full list of supported relations:
+
+| When creating... | You can link to... |
+|---|---|
+| Project | Engagements, Topics, Tasks, Milestones (Deliverables), Tech Module, Positioning Assets |
+| Task | Project, Engagements, Day (daily log), Study Sessions, Deliverables |
+| Daily Log | Tasks, Study Sessions, Gym Sessions, Swimming Sessions, Identity Log, Food |
+| Study Session | Topics Covered, Linked Tasks, Problem Practice, Daily Log |
+| Issue | Project, Tasks, Deliverable |
+| Gym Session | Gym Exercises, Daily Log, Training Programs |
+| Swimming Session | Daily Log, Training Programs |
+| Identity Log | Archetype, Daily Log |
+| Archetype | Identity Log |
+| Meal | Daily Log |
+| Topic | Study Sessions, Problem Practice, Projects |
+| Problem | Topic, Linked Project, Study Sessions |
+| Deliverable | Project, Tasks, Dependencies (other deliverables), Positioning Assets |
+| Training Program | Gym Sessions, Swimming Sessions |
+| Tech Module | Projects, Dependencies (other tech modules) |
+| Positioning Asset | Project, Deliverables, Engagements |
+
+**Note:** Ideas Inbox has no relation fields (its "Linked Project" is a text field).
+
+The title field (marked with `*`) is required. If you skip it, you'll be re-prompted.
+
+### Simple y/n confirmation (update actions)
+
+Update and complete actions (e.g. `update_project`, `complete_task`) show a compact preview and ask for `y/n`:
+
+```
+⚡ Update project
+  Project:  financial_ml_lab
+  Status:  Polish
+
+Confirm? (y/n) →
+```
+
+Type `y` or Enter to proceed, `n` to abort.
+
+### Relation editing on updates
+
+You can add or edit relation links on any update action by mentioning what you want to link. For example:
+
+```bash
+python agent.py "add tasks to today's daily log"
+python agent.py "link project financial_ml_lab to this deliverable"
+```
+
+The agent shows an interactive relation picker — a numbered list of entries from the target database, with smart defaults (e.g. tasks exclude completed ones, projects show only active/building). You can:
+- Pick by number (e.g. `1,3,5` for multiple)
+- Type a name to search (live Notion API autocomplete)
+- Press Enter to skip
+
+```
+⚡ Update daily log — pick relations
+
+  Tasks (→ tasks)
+    1. Fix auth bug                  Due: 2026-03-30
+    2. Write evaluation harness      Due: 2026-04-01
+    3. Deploy staging                Due: 2026-04-02
+    (enter numbers comma-separated, or type name to search)
+  ▸ 1,2
+
+  ── Summary ──
+  Tasks:  2 linked
+
+Confirm? (y/n) → y
+```
 
 **Read-only commands** (show, list, query) execute immediately with no confirmation.
 
