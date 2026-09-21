@@ -775,7 +775,9 @@ def _generic_find(db_key: str, schema: dict, name: str, title_field: str) -> dic
 
 # ── Projects ───────────────────────────────────────────────────────────────────
 
-def list_projects(filters: dict | None = None) -> list[dict]:
+def list_projects(filters: dict | None = None, limit: int = 50,
+                  sort_prop: str | None = None,
+                  sort_dir: str = "ascending") -> list[dict]:
     body: dict = {}
     if filters:
         conditions = []
@@ -788,7 +790,10 @@ def list_projects(filters: dict | None = None) -> list[dict]:
             elif pt in ("title", "rich_text"):
                 conditions.append({"property": prop, "rich_text": {"contains": value}})
         body["filter"] = conditions[0] if len(conditions) == 1 else {"and": conditions}
-    return [_flatten(p) for p in _query_db(DATABASES["projects"], body)]
+    if sort_prop:
+        body["sorts"] = [{"property": sort_prop, "direction": sort_dir}]
+    body["page_size"] = limit
+    return [_flatten(p) for p in _query_db(DATABASES["projects"], body, page_size=limit)]
 
 
 def find_project(name: str) -> dict | None:
@@ -834,7 +839,9 @@ def create_project(fields: dict, relations: dict | None = None) -> dict:
 
 # ── Tasks ──────────────────────────────────────────────────────────────────────
 
-def list_tasks(filters: dict | None = None, include_done: bool = False) -> list[dict]:
+def list_tasks(filters: dict | None = None, include_done: bool = False,
+               limit: int = 20, sort_prop: str | None = None,
+               sort_dir: str = "ascending") -> list[dict]:
     conditions = []
     if not include_done:
         conditions.append({"property": "Status", "status": {"does_not_equal": "Done"}})
@@ -858,8 +865,9 @@ def list_tasks(filters: dict | None = None, include_done: bool = False) -> list[
         body["filter"] = conditions[0]
     elif len(conditions) > 1:
         body["filter"] = {"and": conditions}
-    body["sorts"] = [{"property": "Due", "direction": "ascending"}]
-    return [_flatten(p) for p in _query_db(DATABASES["tasks"], body)]
+    body["sorts"] = [{"property": sort_prop or "Due", "direction": sort_dir}]
+    body["page_size"] = limit
+    return [_flatten(p) for p in _query_db(DATABASES["tasks"], body, page_size=limit)]
 
 
 def find_task(name: str) -> dict | None:
@@ -948,9 +956,11 @@ def update_daily_log(page_id: str, updates: dict, relations: dict | None = None)
     return {"updated": list(props.keys()), "skipped": skipped}
 
 
-def list_daily_logs(limit: int = 7, filters: dict | None = None) -> list[dict]:
+def list_daily_logs(limit: int = 7, filters: dict | None = None,
+                    sort_prop: str | None = None,
+                    sort_dir: str = "descending") -> list[dict]:
     body = _build_filter(DAILY_LOG_SCHEMA, filters or {})
-    body["sorts"] = [{"property": "Date", "direction": "descending"}]
+    body["sorts"] = [{"property": sort_prop or "Date", "direction": sort_dir}]
     body["page_size"] = limit
     return [_flatten(p) for p in _query_db(DATABASES["daily_log"], body, page_size=limit)]
 
@@ -985,9 +995,12 @@ def log_study_session(fields: dict, relations: dict | None = None) -> dict:
     return {"created": result["id"], "url": result["url"], "skipped": skipped}
 
 
-def list_study_sessions(limit: int = 5, filters: dict | None = None) -> list[dict]:
+def list_study_sessions(limit: int = 5, filters: dict | None = None,
+                        sort_prop: str | None = None,
+                        sort_dir: str = "descending") -> list[dict]:
     return _generic_list("study_sessions", STUDY_SESSIONS_SCHEMA,
-                         filters=filters, limit=limit)
+                         filters=filters, sort_prop=sort_prop or "Date",
+                         sort_dir=sort_dir, limit=limit)
 
 
 # ── Issues ─────────────────────────────────────────────────────────────────────
@@ -1010,12 +1023,15 @@ def log_issue(fields: dict, relations: dict | None = None) -> dict:
     return {"created": result["id"], "url": result["url"], "skipped": skipped}
 
 
-def list_issues(open_only: bool = True, filters: dict | None = None) -> list[dict]:
+def list_issues(open_only: bool = True, filters: dict | None = None,
+                limit: int = 50, sort_prop: str | None = None,
+                sort_dir: str = "descending") -> list[dict]:
     base = []
     if open_only and not (filters and "Status" in filters):
         base.append({"property": "Status", "select": {"equals": "Open"}})
     return _generic_list("issues", ISSUES_SCHEMA, filters=filters,
-                         sort_prop="Severity", limit=50, base_conditions=base)
+                         sort_prop=sort_prop or "Severity", sort_dir=sort_dir,
+                         limit=limit, base_conditions=base)
 
 
 def find_issue(name: str) -> dict | None:
@@ -1044,9 +1060,12 @@ def add_idea(fields: dict, relations: dict | None = None) -> dict:
     return {"created": result["id"], "url": result["url"], "skipped": skipped}
 
 
-def list_ideas(filters: dict | None = None, limit: int = 20) -> list[dict]:
+def list_ideas(filters: dict | None = None, limit: int = 20,
+               sort_prop: str | None = None,
+               sort_dir: str = "descending") -> list[dict]:
     return _generic_list("ideas", IDEAS_SCHEMA, filters=filters,
-                         sort_prop="Captured", limit=limit)
+                         sort_prop=sort_prop or "Captured", sort_dir=sort_dir,
+                         limit=limit)
 
 
 def find_idea(name: str) -> dict | None:
@@ -1059,12 +1078,15 @@ def update_idea(page_id: str, updates: dict, relations: dict | None = None) -> d
 
 # ── Engagements ────────────────────────────────────────────────────────────────
 
-def list_engagements(active_only: bool = True, filters: dict | None = None) -> list[dict]:
+def list_engagements(active_only: bool = True, filters: dict | None = None,
+                     limit: int = 50, sort_prop: str | None = None,
+                     sort_dir: str = "descending") -> list[dict]:
     base = []
     if active_only and not (filters and "Status" in filters):
         base.append({"property": "Status", "status": {"equals": "Active"}})
     return _generic_list("engagements", ENGAGEMENTS_SCHEMA, filters=filters,
-                         sort_prop="Start Date", limit=50, base_conditions=base)
+                         sort_prop=sort_prop or "Start Date", sort_dir=sort_dir,
+                         limit=limit, base_conditions=base)
 
 
 # ── Gym Sessions ───────────────────────────────────────────────────────────────
@@ -1074,15 +1096,20 @@ def log_gym_session(fields: dict, relations: dict | None = None) -> dict:
                            relations=relations)
 
 
-def list_gym_sessions(filters: dict | None = None, limit: int = 10) -> list[dict]:
-    return _generic_list("gym_sessions", GYM_SESSIONS_SCHEMA, filters=filters, limit=limit)
+def list_gym_sessions(filters: dict | None = None, limit: int = 10,
+                      sort_prop: str | None = None,
+                      sort_dir: str = "descending") -> list[dict]:
+    return _generic_list("gym_sessions", GYM_SESSIONS_SCHEMA, filters=filters,
+                         sort_prop=sort_prop or "Date", sort_dir=sort_dir, limit=limit)
 
 
 # ── Gym Exercises (read-only reference library) ───────────────────────────────
 
-def list_gym_exercises(filters: dict | None = None, limit: int = 50) -> list[dict]:
+def list_gym_exercises(filters: dict | None = None, limit: int = 50,
+                       sort_prop: str | None = None,
+                       sort_dir: str = "ascending") -> list[dict]:
     return _generic_list("gym_exercises", GYM_EXERCISES_SCHEMA, filters=filters,
-                         sort_prop="Exercise", sort_dir="ascending", limit=limit)
+                         sort_prop=sort_prop or "Exercise", sort_dir=sort_dir, limit=limit)
 
 
 # ── Swimming Sessions ─────────────────────────────────────────────────────────
@@ -1092,8 +1119,11 @@ def log_swimming(fields: dict, relations: dict | None = None) -> dict:
                            relations=relations)
 
 
-def list_swimming(filters: dict | None = None, limit: int = 10) -> list[dict]:
-    return _generic_list("swimming", SWIMMING_SCHEMA, filters=filters, limit=limit)
+def list_swimming(filters: dict | None = None, limit: int = 10,
+                  sort_prop: str | None = None,
+                  sort_dir: str = "descending") -> list[dict]:
+    return _generic_list("swimming", SWIMMING_SCHEMA, filters=filters,
+                         sort_prop=sort_prop or "Date", sort_dir=sort_dir, limit=limit)
 
 
 # ── Identity Log ──────────────────────────────────────────────────────────────
@@ -1103,8 +1133,11 @@ def log_identity(fields: dict, relations: dict | None = None) -> dict:
                            relations=relations)
 
 
-def list_identity_log(filters: dict | None = None, limit: int = 10) -> list[dict]:
-    return _generic_list("identity_log", IDENTITY_LOG_SCHEMA, filters=filters, limit=limit)
+def list_identity_log(filters: dict | None = None, limit: int = 10,
+                      sort_prop: str | None = None,
+                      sort_dir: str = "descending") -> list[dict]:
+    return _generic_list("identity_log", IDENTITY_LOG_SCHEMA, filters=filters,
+                         sort_prop=sort_prop or "Date", sort_dir=sort_dir, limit=limit)
 
 
 # ── Archetype Tracker ─────────────────────────────────────────────────────────
@@ -1114,9 +1147,11 @@ def create_archetype(fields: dict, relations: dict | None = None) -> dict:
                            "Archetype Name", auto_date=False, relations=relations)
 
 
-def list_archetypes(filters: dict | None = None, limit: int = 20) -> list[dict]:
+def list_archetypes(filters: dict | None = None, limit: int = 20,
+                    sort_prop: str | None = None,
+                    sort_dir: str = "descending") -> list[dict]:
     return _generic_list("archetypes", ARCHETYPES_SCHEMA, filters=filters,
-                         sort_prop="Last Observed", limit=limit)
+                         sort_prop=sort_prop or "Last Observed", sort_dir=sort_dir, limit=limit)
 
 
 def find_archetype(name: str) -> dict | None:
@@ -1134,9 +1169,11 @@ def log_meal(fields: dict, relations: dict | None = None) -> dict:
                            "Meal Name", auto_date=False, relations=relations)
 
 
-def list_meals(filters: dict | None = None, limit: int = 20) -> list[dict]:
+def list_meals(filters: dict | None = None, limit: int = 20,
+               sort_prop: str | None = None,
+               sort_dir: str = "descending") -> list[dict]:
     return _generic_list("food_planner", FOOD_PLANNER_SCHEMA, filters=filters,
-                         sort_prop="Last Made", limit=limit)
+                         sort_prop=sort_prop or "Last Made", sort_dir=sort_dir, limit=limit)
 
 
 def find_meal(name: str) -> dict | None:
@@ -1154,9 +1191,11 @@ def create_topic(fields: dict, relations: dict | None = None) -> dict:
                            "Topic", auto_date=False, relations=relations)
 
 
-def list_topics(filters: dict | None = None, limit: int = 50) -> list[dict]:
+def list_topics(filters: dict | None = None, limit: int = 50,
+                sort_prop: str | None = None,
+                sort_dir: str = "ascending") -> list[dict]:
     return _generic_list("topics", TOPICS_SCHEMA, filters=filters,
-                         sort_prop="Topic", sort_dir="ascending", limit=limit)
+                         sort_prop=sort_prop or "Topic", sort_dir=sort_dir, limit=limit)
 
 
 def find_topic(name: str) -> dict | None:
@@ -1174,9 +1213,11 @@ def log_problem(fields: dict, relations: dict | None = None) -> dict:
                            "Problem Name", auto_date=False, relations=relations)
 
 
-def list_problems(filters: dict | None = None, limit: int = 20) -> list[dict]:
+def list_problems(filters: dict | None = None, limit: int = 20,
+                  sort_prop: str | None = None,
+                  sort_dir: str = "ascending") -> list[dict]:
     return _generic_list("problem_practice", PROBLEM_PRACTICE_SCHEMA, filters=filters,
-                         sort_prop="Revisit Date", sort_dir="ascending", limit=limit)
+                         sort_prop=sort_prop or "Revisit Date", sort_dir=sort_dir, limit=limit)
 
 
 def find_problem(name: str) -> dict | None:
@@ -1194,12 +1235,14 @@ def create_deliverable(fields: dict, relations: dict | None = None) -> dict:
                            "Deliverable", auto_date=False, relations=relations)
 
 
-def list_deliverables(filters: dict | None = None, limit: int = 20) -> list[dict]:
+def list_deliverables(filters: dict | None = None, limit: int = 20,
+                      sort_prop: str | None = None,
+                      sort_dir: str = "ascending") -> list[dict]:
     base = []
     if not (filters and "Status" in filters):
         base.append({"property": "Status", "status": {"does_not_equal": "Done"}})
     return _generic_list("deliverables", DELIVERABLES_SCHEMA, filters=filters,
-                         sort_prop="Deliverable", sort_dir="ascending",
+                         sort_prop=sort_prop or "Deliverable", sort_dir=sort_dir,
                          limit=limit, base_conditions=base)
 
 
@@ -1218,9 +1261,11 @@ def create_training_program(fields: dict, relations: dict | None = None) -> dict
                            "Program Name", auto_date=False, relations=relations)
 
 
-def list_training_programs(filters: dict | None = None, limit: int = 20) -> list[dict]:
+def list_training_programs(filters: dict | None = None, limit: int = 20,
+                           sort_prop: str | None = None,
+                           sort_dir: str = "descending") -> list[dict]:
     return _generic_list("training_programs", TRAINING_PROGRAMS_SCHEMA, filters=filters,
-                         sort_prop="Start Date", sort_dir="descending", limit=limit)
+                         sort_prop=sort_prop or "Start Date", sort_dir=sort_dir, limit=limit)
 
 
 def find_training_program(name: str) -> dict | None:
@@ -1238,9 +1283,11 @@ def create_tech_module(fields: dict, relations: dict | None = None) -> dict:
                            "Module", auto_date=False, relations=relations)
 
 
-def list_tech_modules(filters: dict | None = None, limit: int = 50) -> list[dict]:
+def list_tech_modules(filters: dict | None = None, limit: int = 50,
+                      sort_prop: str | None = None,
+                      sort_dir: str = "ascending") -> list[dict]:
     return _generic_list("tech_modules", TECH_MODULES_SCHEMA, filters=filters,
-                         sort_prop="Module", sort_dir="ascending", limit=limit)
+                         sort_prop=sort_prop or "Module", sort_dir=sort_dir, limit=limit)
 
 
 def find_tech_module(name: str) -> dict | None:
@@ -1258,9 +1305,11 @@ def create_positioning_asset(fields: dict, relations: dict | None = None) -> dic
                            "Asset Name", auto_date=False, relations=relations)
 
 
-def list_positioning_assets(filters: dict | None = None, limit: int = 20) -> list[dict]:
+def list_positioning_assets(filters: dict | None = None, limit: int = 20,
+                            sort_prop: str | None = None,
+                            sort_dir: str = "ascending") -> list[dict]:
     return _generic_list("positioning_assets", POSITIONING_ASSETS_SCHEMA, filters=filters,
-                         sort_prop="Asset Name", sort_dir="ascending", limit=limit)
+                         sort_prop=sort_prop or "Asset Name", sort_dir=sort_dir, limit=limit)
 
 
 def find_positioning_asset(name: str) -> dict | None:

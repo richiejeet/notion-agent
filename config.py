@@ -1,36 +1,29 @@
 """
-Central config — all database IDs, Ollama settings, cache settings.
+Central config — database IDs (from databases.json), Ollama settings, cache settings.
 """
+import json
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
 
 NOTION_TOKEN = os.getenv("NOTION_TOKEN", "")
 
-# ── All LifeHQ database IDs (Notion page ID = database ID for API calls) ──────
-DATABASES = {
-    "projects":       "your-database-id-here",  # Projects (Master)
-    "daily_log":      "your-database-id-here",  # Daily Log
-    "tasks":          "your-database-id-here",  # Tasks
-    "study_sessions": "your-database-id-here",  # Study Sessions
-    "issues":         "your-database-id-here",  # Issues
-    "ideas":          "your-database-id-here",  # Ideas Inbox
-    "engagements":    "your-database-id-here",  # Engagements
-    "topics":         "your-database-id-here",  # Topics
-    "gym_sessions":   "your-database-id-here",  # Gym Sessions
-    "gym_exercises":  "your-database-id-here",  # Gym Exercises
-    "swimming":       "your-database-id-here",  # Swimming Sessions
-    "identity_log":   "your-database-id-here",  # Identity Log
-    "archetypes":     "your-database-id-here",  # Archetype Tracker
-    "food_planner":   "your-database-id-here",  # Food Planner
-    "investments":         "your-database-id-here",  # Monthly Investments
-    "problem_practice":    "your-database-id-here",  # Problem Practice
-    "deliverables":        "your-database-id-here",  # Deliverables / Milestones
-    "training_programs":   "your-database-id-here",  # Training Programs
-    "tech_modules":        "your-database-id-here",  # Tech Modules
-    "positioning_assets":  "your-database-id-here",  # Positioning Assets
-}
+# ── Database IDs (Notion page ID = database ID for API calls) ────────────────
+# Loaded from databases.json (gitignored). Copy databases.example.json to start.
+_DB_FILE = Path(os.getenv("NOTION_DATABASES_FILE", Path(__file__).parent / "databases.json"))
+
+
+def _load_databases() -> dict[str, str]:
+    if not _DB_FILE.exists():
+        print(f"[config] {_DB_FILE} not found — copy databases.example.json and fill in your IDs.")
+        return {}
+    with open(_DB_FILE) as f:
+        return json.load(f)
+
+
+DATABASES = _load_databases()
 
 # ── Ollama ─────────────────────────────────────────────────────────────────────
 OLLAMA_MODEL    = os.getenv("OLLAMA_MODEL", "qwen2.5:14b")

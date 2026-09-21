@@ -1,0 +1,22 @@
+{
+  "projects": "your-database-id-here",
+  "daily_log": "your-database-id-here",
+  "tasks": "your-database-id-here",
+  "study_sessions": "your-database-id-here",
+  "issues": "your-database-id-here",
+  "ideas": "your-database-id-here",
+  "engagements": "your-database-id-here",
+  "topics": "your-database-id-here",
+  "gym_sessions": "your-database-id-here",
+  "gym_exercises": "your-database-id-here",
+  "swimming": "your-database-id-here",
+  "identity_log": "your-database-id-here",
+  "archetypes": "your-database-id-here",
+  "food_planner": "your-database-id-here",
+  "investments": "your-database-id-here",
+  "problem_practice": "your-database-id-here",
+  "deliverables": "your-database-id-here",
+  "training_programs": "your-database-id-here",
+  "tech_modules": "your-database-id-here",
+  "positioning_assets": "your-database-id-here"
+}

@@ -30,8 +30,8 @@ notion-agent/
 ├── memory.py         ← Saves every successful command; injects as few-shot examples.
 ├── self_patch.py     ← Self-extension engine. Generates code to add new DB handlers.
 ├── ui.py             ← All terminal output (Rich tables, spinners, diffs, panels).
-├── config.py         ← All 20 database IDs, Ollama settings, cache settings.
-├── context.md        ← Who rj is, goals, deadlines, preferences. Loaded every call.
+├── config.py         ← Loads database IDs from databases.json (gitignored), Ollama + cache settings.
+├── context.md        ← Who you are, goals, deadlines, preferences. Loaded every call. Gitignored — copy context.example.md.
 ├── notion_client.py  ← Stub. Shadows the notion-client SDK package (which conflicts).
 │                        Actual API calls use raw requests in notion_ops.py.
 ├── .env              ← NOTION_TOKEN (gitignored, never committed).

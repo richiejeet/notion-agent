@@ -41,7 +41,16 @@ OLLAMA_MODEL=qwen2.5:14b
 
 5. In Notion, open each database you want to manage → click `...` → **Connections** → add your integration.
 
-### 4. Test it
+### 4. Add your database IDs and context
+
+```bash
+cp databases.example.json databases.json
+cp context.example.md context.md
+```
+
+Fill `databases.json` with the ID from each database's Notion URL, and `context.md` with anything the agent should know about you. Both files are gitignored.
+
+### 5. Test it
 
 ```bash
 python agent.py "show all P0 projects"
@@ -79,8 +88,10 @@ python agent.py "show recent logs"
 agent.py          CLI entry point — parses args, dispatches actions, prints results
 notion_client.py  All Notion API calls (list, find, update, create)
 llm.py            Ollama integration — converts natural language → JSON action
-config.py         Database IDs, model settings, env loading
+config.py         Loads database IDs, model settings, env
 .env              Secrets (gitignored — edit this file with your token)
+databases.json    Your Notion database IDs (gitignored — see databases.example.json)
+context.md        Personal context sent to the LLM (gitignored — see context.example.md)
 requirements.txt  Python dependencies
 ```
 
@@ -88,11 +99,13 @@ requirements.txt  Python dependencies
 
 ## Databases connected
 
-| Database | ID |
-|---|---|
-| Projects (Master) | `your-database-id-here` |
-| Daily Log | `your-database-id-here` |
-| Topics | `your-database-id-here` |
+Database IDs live in `databases.json` (gitignored). To set up:
+
+```bash
+cp databases.example.json databases.json
+```
+
+Then replace each placeholder with the ID from the database's Notion URL, and share each database with your integration.
 
 ### Projects fields you can set
 `Status`, `Priority`, `Domain`, `Tier`, `Notes`, `One-liner`, `Repo/Link`, `Last Updated`, `Ethics flags`

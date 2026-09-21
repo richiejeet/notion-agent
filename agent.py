@@ -55,17 +55,125 @@ WRITE_ACTIONS = {
 from notion_ops import ACTION_REGISTRY, SELECT_OPTIONS, RELATION_FIELDS, UPDATE_REGISTRY
 CREATE_ACTIONS = set(ACTION_REGISTRY.keys())
 
+# ── Field name normalization ──────────────────────────────────────────────────
+# Maps lowercase field names to their proper casing (as defined in schemas)
+_FIELD_NAME_MAP = {
+    "activation triggers": "Activation Triggers", "alignment score": "Alignment Score",
+    "archetype name": "Archetype Name", "area": "Area", "areas touched": "Areas Touched",
+    "artifacts/links": "Artifacts/Links", "asset name": "Asset Name",
+    "asset type": "Asset Type", "backstroke distance (meters)": "Backstroke Distance (meters)",
+    "big 3 done?": "Big 3 Done?", "breaststroke distance (meters)": "Breaststroke Distance (meters)",
+    "breathing difficulty": "Breathing Difficulty", "calories": "Calories", "captured": "Captured",
+    "category": "Category", "client / student": "Client / Student",
+    "control strategies": "Control Strategies", "date": "Date", "date reported": "Date Reported",
+    "day type": "Day Type", "definition of done": "Definition of Done", "deliverable": "Deliverable",
+    "depth level": "Depth Level", "description": "Description", "difficulty": "Difficulty",
+    "documentation": "Documentation", "domain": "Domain", "dominant state": "Dominant State",
+    "due": "Due", "duration": "Duration", "duration (mins)": "Duration (mins)",
+    "duration weeks": "Duration Weeks", "effort level": "Effort Level", "end date": "End Date",
+    "energy (1–5)": "Energy (1–5)", "energy level": "Energy Level",
+    "engagement name": "Engagement Name", "engagement type": "Engagement Type", "entry": "Entry",
+    "equipment": "Equipment", "ethics flags": "Ethics flags", "exercise": "Exercise",
+    "fast day": "Fast day", "fast day compatible": "Fast Day Compatible", "focus": "Focus",
+    "focus type": "Focus Type", "freestyle distance (meters)": "Freestyle Distance (meters)",
+    "go-to meal": "Go-To Meal", "goal": "Goal", "hours per week": "Hours per Week",
+    "idea": "Idea", "impact level": "Impact Level", "interface": "Interface", "issue": "Issue",
+    "last made": "Last Made", "last observed": "Last Observed", "last updated": "Last Updated",
+    "last weight": "Last Weight", "layer": "Layer", "lesson": "Lesson",
+    "linked project": "Linked Project", "logged-out time": "Logged-out Time",
+    "longest continuous (m)": "Longest Continuous (m)", "main intent": "Main Intent",
+    "mastery level": "Mastery Level", "meal name": "Meal Name", "meal type": "Meal Type",
+    "mistake type": "Mistake Type", "module": "Module", "mood snapshot": "Mood Snapshot",
+    "muscle": "Muscle", "myfitnesspal entry": "MyFitnessPal Entry", "name": "Name",
+    "next milestone": "Next Milestone", "notes": "Notes", "one-liner": "One-liner",
+    "outcome (ship cadence)": "Outcome (Ship cadence)", "outcome (ship criteria)": "Outcome (Ship criteria)",
+    "output produced": "Output Produced", "owner": "Owner", "perceived effort": "Perceived Effort",
+    "personal record": "Personal Record", "potential tier": "Potential Tier",
+    "pr date": "PR Date", "priority": "Priority", "problem name": "Problem Name",
+    "program name": "Program Name", "project": "Project", "proof link": "Proof Link",
+    "protein priority": "Protein Priority", "rate": "Rate", "reflection": "Reflection",
+    "repo / path": "Repo / Path", "repo/link": "Repo/Link", "reps": "Reps",
+    "resources": "Resources", "response": "Response", "revisit date": "Revisit Date",
+    "risks": "Risks", "score": "Score", "session": "Session", "session title": "Session Title",
+    "session type": "Session Type", "sets": "Sets", "severity": "Severity",
+    "sleep hours": "Sleep Hours", "solution notes": "Solution Notes", "solved?": "Solved?",
+    "source": "Source", "stack": "Stack", "start date": "Start Date",
+    "starting weight": "Starting Weight", "status": "Status", "strategic value": "Strategic Value",
+    "strengths": "Strengths", "subdomain": "Subdomain", "tags": "Tags",
+    "target resolution": "Target Resolution", "target use": "Target Use", "task": "Task",
+    "testing level": "Testing Level", "tier": "Tier", "time (mins)": "Time (mins)",
+    "time estimate": "Time Estimate", "time taken": "Time Taken", "topic": "Topic",
+    "total distance (meters)": "Total Distance (meters)", "total revenue": "Total Revenue",
+    "trigger": "Trigger", "type": "Type", "typical time": "Typical Time"
+}
 
 # ── Dispatcher ─────────────────────────────────────────────────────────────────
 
 def dispatch(action: dict) -> None:
     import notion_ops as nc
 
+    # Normalize sort_by: if LLM returns array, take first element, then fix casing
+    if "sort_by" in action and isinstance(action["sort_by"], list):
+        action["sort_by"] = action["sort_by"][0] if action["sort_by"] else None
+    if "sort_by" in action and isinstance(action["sort_by"], str):
+        action["sort_by"] = _FIELD_NAME_MAP.get(action["sort_by"].lower(), action["sort_by"])
+
+    # Normalize sort_order (LLM sometimes says this) to sort_dir
+    if "sort_order" in action and "sort_dir" not in action:
+        sort_order = action.pop("sort_order")
+        # LLM might return "asc" or "desc", but Notion expects "ascending"/"descending"
+        sort_order = sort_order.lower() if isinstance(sort_order, str) else sort_order
+        if sort_order in ("desc", "d", "descending", "DESC", "DESCENDING"):
+            action["sort_dir"] = "descending"
+        else:
+            action["sort_dir"] = "ascending"
+
+    # Also normalize sort_dir directly if it's abbreviated
+    if "sort_dir" in action:
+        sort_dir = action["sort_dir"]
+        sort_dir = sort_dir.lower() if isinstance(sort_dir, str) else sort_dir
+        if sort_dir in ("desc", "d", "descending"):
+            action["sort_dir"] = "descending"
+        elif sort_dir in ("asc", "a", "ascending"):
+            action["sort_dir"] = "ascending"
+
+    # Normalize filter field names to proper casing and fix invalid filter operators
+    if "filters" in action and isinstance(action["filters"], dict):
+        normalized_filters = {}
+        for field_key, value in action["filters"].items():
+            normalized_key = _FIELD_NAME_MAP.get(field_key.lower(), field_key)
+            # Fix malformed filter values from LLM (e.g., {"less_than_or_equal_to": "P0 · Now"})
+            # These should just be the simple value, not wrapped in an operator object
+            if isinstance(value, dict):
+                # If value is an operator dict like {"equals": "P0"}, extract just the value
+                # Filters are expected to be simple: {"Priority": "P0"}, not {"Priority": {"equals": "P0"}}
+                if "equals" in value:
+                    normalized_filters[normalized_key] = value["equals"]
+                elif "contains" in value:
+                    normalized_filters[normalized_key] = value["contains"]
+                elif "does_not_equal" in value:
+                    normalized_filters[normalized_key] = value["does_not_equal"]
+                elif "does_not_contain" in value:
+                    normalized_filters[normalized_key] = value["does_not_contain"]
+                else:
+                    # For any other operator, just use the first value found
+                    first_val = list(value.values())[0] if value else None
+                    if first_val is not None:
+                        normalized_filters[normalized_key] = first_val
+            else:
+                normalized_filters[normalized_key] = value
+        action["filters"] = normalized_filters
+
     act = action.get("action", "")
 
     # ── query_projects ────────────────────────────────────────────────────────
     if act == "query_projects":
-        projects = nc.list_projects(filters=action.get("filters"))
+        projects = nc.list_projects(
+            filters=action.get("filters"),
+            limit=action.get("limit", 50),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "ascending"),
+        )
         ui.print_projects(projects)
 
     # ── update_project ────────────────────────────────────────────────────────
@@ -95,7 +203,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_tasks ───────────────────────────────────────────────────────────
     elif act == "query_tasks":
-        tasks = nc.list_tasks(filters=action.get("filters"))
+        tasks = nc.list_tasks(
+            filters=action.get("filters"),
+            limit=action.get("limit", 20),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "ascending"),
+        )
         ui.print_tasks(tasks)
 
     # ── create_task ───────────────────────────────────────────────────────────
@@ -156,7 +269,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_daily_log ───────────────────────────────────────────────────────
     elif act == "query_daily_log":
-        logs = nc.list_daily_logs(limit=7, filters=action.get("filters"))
+        logs = nc.list_daily_logs(
+            limit=action.get("limit", 7),
+            filters=action.get("filters"),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_logs(logs)
 
     # ── log_study_session ─────────────────────────────────────────────────────
@@ -169,7 +287,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_study_sessions ──────────────────────────────────────────────────
     elif act == "query_study_sessions":
-        sessions = nc.list_study_sessions(limit=7, filters=action.get("filters"))
+        sessions = nc.list_study_sessions(
+            limit=action.get("limit", 7),
+            filters=action.get("filters"),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_sessions(sessions)
 
     # ── log_issue ─────────────────────────────────────────────────────────────
@@ -182,7 +305,13 @@ def dispatch(action: dict) -> None:
 
     # ── query_issues ──────────────────────────────────────────────────────────
     elif act == "query_issues":
-        issues = nc.list_issues(open_only=True, filters=action.get("filters"))
+        issues = nc.list_issues(
+            open_only=True,
+            filters=action.get("filters"),
+            limit=action.get("limit", 50),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_issues(issues)
 
     # ── add_idea ──────────────────────────────────────────────────────────────
@@ -195,7 +324,13 @@ def dispatch(action: dict) -> None:
 
     # ── query_engagements ─────────────────────────────────────────────────────
     elif act == "query_engagements":
-        engagements = nc.list_engagements(active_only=True, filters=action.get("filters"))
+        engagements = nc.list_engagements(
+            active_only=True,
+            filters=action.get("filters"),
+            limit=action.get("limit", 50),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_engagements(engagements)
 
     # ── update_issue ─────────────────────────────────────────────────────────
@@ -214,7 +349,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_ideas ──────────────────────────────────────────────────────────
     elif act == "query_ideas":
-        ideas = nc.list_ideas(filters=action.get("filters"))
+        ideas = nc.list_ideas(
+            filters=action.get("filters"),
+            limit=action.get("limit", 20),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_generic_list(ideas, title="Ideas")
 
     # ── update_idea ──────────────────────────────────────────────────────────
@@ -241,12 +381,22 @@ def dispatch(action: dict) -> None:
 
     # ── query_gym_sessions ───────────────────────────────────────────────────
     elif act == "query_gym_sessions":
-        sessions = nc.list_gym_sessions(filters=action.get("filters"))
+        sessions = nc.list_gym_sessions(
+            filters=action.get("filters"),
+            limit=action.get("limit", 10),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_gym_sessions(sessions)
 
     # ── query_gym_exercises ──────────────────────────────────────────────────
     elif act == "query_gym_exercises":
-        exercises = nc.list_gym_exercises(filters=action.get("filters"))
+        exercises = nc.list_gym_exercises(
+            filters=action.get("filters"),
+            limit=action.get("limit", 50),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "ascending"),
+        )
         ui.print_gym_exercises(exercises)
 
     # ── log_swimming ─────────────────────────────────────────────────────────
@@ -259,7 +409,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_swimming ───────────────────────────────────────────────────────
     elif act == "query_swimming":
-        sessions = nc.list_swimming(filters=action.get("filters"))
+        sessions = nc.list_swimming(
+            filters=action.get("filters"),
+            limit=action.get("limit", 10),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_swimming(sessions)
 
     # ── log_identity ─────────────────────────────────────────────────────────
@@ -272,7 +427,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_identity_log ───────────────────────────────────────────────────
     elif act == "query_identity_log":
-        entries = nc.list_identity_log(filters=action.get("filters"))
+        entries = nc.list_identity_log(
+            filters=action.get("filters"),
+            limit=action.get("limit", 10),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_identity_log(entries)
 
     # ── create_archetype ─────────────────────────────────────────────────────
@@ -299,7 +459,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_archetypes ─────────────────────────────────────────────────────
     elif act == "query_archetypes":
-        archetypes = nc.list_archetypes(filters=action.get("filters"))
+        archetypes = nc.list_archetypes(
+            filters=action.get("filters"),
+            limit=action.get("limit", 20),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_archetypes(archetypes)
 
     # ── log_meal ─────────────────────────────────────────────────────────────
@@ -326,7 +491,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_meals ──────────────────────────────────────────────────────────
     elif act == "query_meals":
-        meals = nc.list_meals(filters=action.get("filters"))
+        meals = nc.list_meals(
+            filters=action.get("filters"),
+            limit=action.get("limit", 20),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_meals(meals)
 
     # ── create_topic ─────────────────────────────────────────────────────────
@@ -353,7 +523,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_topics ─────────────────────────────────────────────────────────
     elif act == "query_topics":
-        topics = nc.list_topics(filters=action.get("filters"))
+        topics = nc.list_topics(
+            filters=action.get("filters"),
+            limit=action.get("limit", 50),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "ascending"),
+        )
         ui.print_topics(topics)
 
     # ── log_problem ──────────────────────────────────────────────────────────
@@ -380,7 +555,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_problems ───────────────────────────────────────────────────────
     elif act == "query_problems":
-        problems = nc.list_problems(filters=action.get("filters"))
+        problems = nc.list_problems(
+            filters=action.get("filters"),
+            limit=action.get("limit", 20),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "ascending"),
+        )
         ui.print_problems(problems)
 
     # ── create_deliverable ──────────────────────────────────────────────────
@@ -407,7 +587,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_deliverables ─────────────────────────────────────────────────
     elif act == "query_deliverables":
-        items = nc.list_deliverables(filters=action.get("filters"))
+        items = nc.list_deliverables(
+            filters=action.get("filters"),
+            limit=action.get("limit", 20),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "ascending"),
+        )
         ui.print_generic_list(items, title="Deliverables")
 
     # ── create_training_program ────────────────────────────────────────────
@@ -434,7 +619,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_training_programs ────────────────────────────────────────────
     elif act == "query_training_programs":
-        items = nc.list_training_programs(filters=action.get("filters"))
+        items = nc.list_training_programs(
+            filters=action.get("filters"),
+            limit=action.get("limit", 20),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "descending"),
+        )
         ui.print_generic_list(items, title="Training Programs")
 
     # ── create_tech_module ─────────────────────────────────────────────────
@@ -461,7 +651,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_tech_modules ─────────────────────────────────────────────────
     elif act == "query_tech_modules":
-        items = nc.list_tech_modules(filters=action.get("filters"))
+        items = nc.list_tech_modules(
+            filters=action.get("filters"),
+            limit=action.get("limit", 50),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "ascending"),
+        )
         ui.print_generic_list(items, title="Tech Modules")
 
     # ── create_positioning_asset ───────────────────────────────────────────
@@ -488,7 +683,12 @@ def dispatch(action: dict) -> None:
 
     # ── query_positioning_assets ───────────────────────────────────────────
     elif act == "query_positioning_assets":
-        items = nc.list_positioning_assets(filters=action.get("filters"))
+        items = nc.list_positioning_assets(
+            filters=action.get("filters"),
+            limit=action.get("limit", 20),
+            sort_prop=action.get("sort_by"),
+            sort_dir=action.get("sort_dir", "ascending"),
+        )
         ui.print_generic_list(items, title="Positioning Assets")
 
     # ── workspace_status ──────────────────────────────────────────────────────

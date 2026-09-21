@@ -118,7 +118,9 @@ def print_action(action: dict) -> None:
             or f.get("Idea") or f.get("Session Title") or f.get("Issue")
             or f.get("Session Name") or f.get("Exercise") or f.get("Entry Name")
             or f.get("Archetype") or f.get("Meal") or f.get("Topic")
-            or f.get("Problem Name") or f.get("Engagement Name") or ""
+            or f.get("Problem Name") or f.get("Engagement Name")
+            or f.get("Deliverable") or f.get("Program Name")
+            or f.get("Module") or f.get("Asset Name") or ""
         )
         if name_val:
             parts.append(f"[dim]name=[/][italic]{name_val}[/]")
@@ -936,8 +938,9 @@ def _pick_relations(relation_fields: dict[str, str],
         console.print(f"\n  [cyan]{rel_name}[/] [dim](→ {target_db})[/]")
         try:
             options = fetch_fn(target_db, limit=30)
-        except Exception:
+        except Exception as e:
             options = []
+            warn(f"  Could not load entries: {e}")
 
         if options:
             for i, opt in enumerate(options, 1):

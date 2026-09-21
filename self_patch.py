@@ -302,7 +302,7 @@ def _add_db_handler(db_key: str) -> None:
     if db_key not in DATABASES:
         available = [k for k in DATABASES if k not in _ALREADY_HANDLED]
         ui.error(
-            f"'{db_key}' not in config.py DATABASES.\n"
+            f"'{db_key}' not in databases.json.\n"
             f"Not-yet-handled databases: {available}"
         )
         return

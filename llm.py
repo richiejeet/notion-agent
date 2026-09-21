@@ -344,12 +344,12 @@ _ACTIONS_AND_RULES = """\
 === SUPPORTED ACTIONS ===
 
 --- Projects ---
-query_projects        → list/filter projects. Use "filters": {field: value}
+query_projects        → list/filter projects. Use "filters": {field: value}, "sort_by": "field", "sort_dir": "ascending"/"descending", "limit": N
 update_project        → update a project. Requires "project_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 create_project        → new project. Use "fields": {field: value}
 
 --- Tasks ---
-query_tasks           → list/filter tasks. Use "filters": {field: value}. For date filters use {"Due": {"on_or_after": "...", "on_or_before": "..."}}
+query_tasks           → list/filter tasks (excludes Done by default, sorted by Due ascending). Use "filters": {field: value}, "sort_by": "field", "sort_dir": "ascending"/"descending", "limit": N. For date filters use {"Due": {"on_or_after": "...", "on_or_before": "..."}}
 create_task           → new task. Use "fields": {"Task": "name", ...}
 complete_task         → mark task done. Requires "task_name"
 update_task           → update a task. Requires "task_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
@@ -357,77 +357,77 @@ update_task           → update a task. Requires "task_name" + "updates": {fiel
 --- Daily Log ---
 add_daily_log         → new daily log entry. Use "fields": {field: value}
 update_daily_log      → update TODAY's log entry. Use "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
-query_daily_log       → list recent log entries. Use "filters": {field: value} for filtering (e.g. {"Mood Snapshot": "Low"}, {"Energy (1–5)": {"greater_than_or_equal_to": 4}})
+query_daily_log       → list recent log entries. Use "filters": {field: value}, "sort_by": "field", "sort_dir": "ascending"/"descending", "limit": N. For filtering e.g. {"Mood Snapshot": "Low"}, {"Energy (1–5)": {"greater_than_or_equal_to": 4}}
 
 --- Study Sessions ---
 log_study_session     → new study session. Use "fields": {field: value}
-query_study_sessions  → list recent study sessions. Use "filters": {field: value}
+query_study_sessions  → list recent study sessions. Use "filters": {field: value}, "sort_by": "field", "sort_dir": "ascending"/"descending", "limit": N
 
 --- Issues ---
 log_issue             → log a bug/issue. Use "fields": {field: value}
-query_issues          → list issues. Use "filters": {field: value} (e.g. {"Severity": "S1 (Critical)"})
+query_issues          → list issues. Use "filters": {field: value}, "sort_by": "field", "sort_dir": "ascending"/"descending", "limit": N. e.g. {"Severity": "S1 (Critical)"}
 update_issue          → update an issue. Requires "issue_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 
 --- Ideas ---
 add_idea              → capture idea. Use "fields": {"Idea": "...", ...}
-query_ideas           → list/filter ideas. Use "filters": {field: value}
+query_ideas           → list/filter ideas. Use "filters": {field: value}, "sort_by": "field", "sort_dir": "ascending"/"descending", "limit": N
 update_idea           → update an idea. Requires "idea_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
 
 --- Engagements ---
-query_engagements     → list engagements. Use "filters": {field: value}
+query_engagements     → list engagements. Use "filters": {field: value}, "sort_by": "field", "sort_dir": "ascending"/"descending", "limit": N
 
 --- Gym ---
 log_gym_session       → log a gym session. Use "fields": {"Session": "Push day", "Focus": "Push", "Duration (mins)": 60, ...}
-query_gym_sessions    → list recent gym sessions. Use "filters": {field: value}
-query_gym_exercises   → list/filter gym exercises (read-only reference). Use "filters": {field: value}
+query_gym_sessions    → list recent gym sessions. Use "filters": {field: value}, "sort_by": "field", "sort_dir": "ascending"/"descending", "limit": N
+query_gym_exercises   → list/filter gym exercises (read-only reference). Use "filters": {field: value}, "sort_by": "field", "limit": N
 
 --- Swimming ---
 log_swimming          → log a swim session. Use "fields": {"Session": "title", ...}
-query_swimming        → list recent swim sessions. Use "filters": {field: value}
+query_swimming        → list recent swim sessions. Use "filters": {field: value}, "sort_by": "field", "sort_dir": "ascending"/"descending", "limit": N
 
 --- Identity ---
 log_identity          → log an identity entry. Use "fields": {"Entry": "title", "Dominant State": "...", ...}
-query_identity_log    → list recent identity entries. Use "filters": {field: value}
+query_identity_log    → list recent identity entries. Use "filters": {field: value}, "sort_by": "field", "sort_dir": "ascending"/"descending", "limit": N
 
 --- Archetypes ---
 create_archetype      → create new archetype. Use "fields": {"Archetype Name": "...", ...}
 update_archetype      → update archetype. Requires "archetype_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
-query_archetypes      → list archetypes. Use "filters": {field: value}
+query_archetypes      → list archetypes. Use "filters": {field: value}, "sort_by": "field", "limit": N
 
 --- Food ---
 log_meal              → log a meal. Use "fields": {"Meal Name": "...", "Meal Type": "Lunch", ...}
 update_meal           → update a meal. Requires "meal_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
-query_meals           → list meals. Use "filters": {field: value}
+query_meals           → list meals. Use "filters": {field: value}, "sort_by": "field", "limit": N
 
 --- Topics ---
 create_topic          → add a new topic. Use "fields": {"Topic": "...", ...}
 update_topic          → update a topic. Requires "topic_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
-query_topics          → list topics. Use "filters": {field: value}
+query_topics          → list topics. Use "filters": {field: value}, "sort_by": "field", "limit": N
 
 --- Problems ---
 log_problem           → log a problem practice. Use "fields": {"Problem Name": "...", ...}
 update_problem        → update a problem. Requires "problem_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
-query_problems        → list problems. Use "filters": {field: value}
+query_problems        → list problems. Use "filters": {field: value}, "sort_by": "field", "limit": N
 
 --- Deliverables ---
 create_deliverable    → new deliverable. Use "fields": {"Deliverable": "name", ...}
 update_deliverable    → update a deliverable. Requires "deliverable_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
-query_deliverables    → list deliverables. Use "filters": {field: value}
+query_deliverables    → list deliverables. Use "filters": {field: value}, "sort_by": "field", "limit": N
 
 --- Training Programs ---
 create_training_program → new training program. Use "fields": {"Program Name": "name", ...}
 update_training_program → update a training program. Requires "training_program_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
-query_training_programs → list training programs. Use "filters": {field: value}
+query_training_programs → list training programs. Use "filters": {field: value}, "sort_by": "field", "limit": N
 
 --- Tech Modules ---
 create_tech_module    → new tech module. Use "fields": {"Module": "name", ...}
 update_tech_module    → update a tech module. Requires "tech_module_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
-query_tech_modules    → list tech modules. Use "filters": {field: value}
+query_tech_modules    → list tech modules. Use "filters": {field: value}, "sort_by": "field", "limit": N
 
 --- Positioning Assets ---
 create_positioning_asset → new positioning asset. Use "fields": {"Asset Name": "name", ...}
 update_positioning_asset → update a positioning asset. Requires "positioning_asset_name" + "updates": {field: value}. To add/edit relation links use "link_relations": ["field_name", ...]
-query_positioning_assets → list positioning assets. Use "filters": {field: value}
+query_positioning_assets → list positioning assets. Use "filters": {field: value}, "sort_by": "field", "limit": N
 
 --- System ---
 workspace_status      → show dashboard: active projects + tasks + today's log (no params needed)
@@ -454,6 +454,9 @@ Return ONLY a JSON object. No explanation, no markdown fences.
   "fields": {<field: value>},
   "updates": {<field: value>},
   "filters": {<field: value>},
+  "sort_by": "<single field name>",
+  "sort_dir": "ascending" or "descending",
+  "limit": <number>,
   "link_relations": ["<relation field name>", ...]
 }
 Omit keys not needed for the action.
@@ -487,22 +490,28 @@ _KEYWORD_MAP: list[tuple[str, set[str]]] = [
     # Tasks
     (r"\b(task|todo|to-do|to do)\b",                         {"tasks"}),
     (r"\b(complete|done|finish|mark)\b",                     {"tasks"}),
-    (r"\b(due|inbox|waiting|next up|in progress)\b",         {"tasks"}),
+    (r"\b(due|inbox|waiting)\b",                             {"tasks"}),
+    (r"next\s+up|in\s+progress",                             {"tasks"}),
     (r"\barea\b",                                            {"tasks"}),
     # Daily log
-    (r"\b(log|daily|energy|mood|sleep|intent|day type|big 3|big three)\b", {"daily_log"}),
+    (r"\b(log|daily|energy|mood|sleep|intent)\b",            {"daily_log"}),
+    (r"day\s+type|big\s+3|big\s+three",                      {"daily_log"}),
     (r"\b(today'?s? log|morning|evening|night)\b",           {"daily_log"}),
     # Study sessions
     (r"\b(study|session|learn|learning|studying)\b",         {"study_sessions"}),
-    (r"\b(depth|duration|output produced|derivation)\b",     {"study_sessions"}),
+    (r"\b(depth|duration|derivation)\b",                     {"study_sessions"}),
+    (r"output\s+produced",                                   {"study_sessions"}),
     # Issues
-    (r"\b(issue|bug|error|crash|severity|regression|wont fix|broken)\b", {"issues"}),
+    (r"\b(issue|bug|error|crash|severity|regression|broken)\b", {"issues"}),
+    (r"wont\s+fix",                                          {"issues"}),
     # Ideas
-    (r"\b(idea|capture|brainstorm|potential tier)\b",        {"ideas"}),
+    (r"\b(idea|capture|brainstorm)\b",                       {"ideas"}),
+    (r"potential\s+tier",                                     {"ideas"}),
     # Engagements
     (r"\b(engagement|tutoring|freelance|client|student|rate|hire)\b", {"engagements"}),
     # Gym
-    (r"\b(gym|workout|push|pull|legs|core|full body|exercise|PR|personal record)\b", {"gym_sessions", "gym_exercises"}),
+    (r"\b(gym|workout|push|pull|legs|core|exercise|PR)\b",   {"gym_sessions", "gym_exercises"}),
+    (r"full\s+body|personal\s+record",                       {"gym_sessions", "gym_exercises"}),
     (r"\b(muscle|chest|back|shoulders|arms|reps|sets|weight)\b", {"gym_exercises"}),
     # Swimming
     (r"\b(swim|swimming|pool|freestyle|backstroke|breaststroke|distance|laps?)\b", {"swimming"}),
@@ -511,17 +520,22 @@ _KEYWORD_MAP: list[tuple[str, set[str]]] = [
     # Food
     (r"\b(meal|food|eat|breakfast|lunch|dinner|snack|calories|protein|cutting|maintenance)\b", {"food_planner"}),
     # Topics
-    (r"\b(topic|knowledge|mastery|subdomain|layer|math|linear algebra|deep learning)\b", {"topics"}),
+    (r"\b(topic|knowledge|mastery|subdomain|layer|math)\b",   {"topics"}),
+    (r"linear\s+algebra|deep\s+learning",                    {"topics"}),
     # Problems
     (r"\b(problem|practice|leetcode|solved|unsolved|revisit|difficulty)\b", {"problem_practice"}),
     # Deliverables
-    (r"\b(deliverable|milestone|artifact|definition of done)\b", {"deliverables"}),
+    (r"\b(deliverable|milestone|artifact)\b",                {"deliverables"}),
+    (r"definition\s+of\s+done",                              {"deliverables"}),
     # Training Programs
-    (r"\b(training program|program|training plan|cutting|muscle building)\b", {"training_programs"}),
+    (r"\b(program)\b",                                       {"training_programs"}),
+    (r"training\s+program|training\s+plan|muscle\s+building", {"training_programs"}),
     # Tech Modules
-    (r"\b(tech module|module|template|library|service|stack|testing level)\b", {"tech_modules"}),
+    (r"\b(module|template|library|service|stack)\b",         {"tech_modules"}),
+    (r"tech\s+module|testing\s+level",                       {"tech_modules"}),
     # Positioning Assets
-    (r"\b(positioning|asset|case study|portfolio|upwork|proof link|impact level)\b", {"positioning_assets"}),
+    (r"\b(positioning|asset|portfolio|upwork)\b",            {"positioning_assets"}),
+    (r"case\s+study|proof\s+link|impact\s+level",            {"positioning_assets"}),
 ]
 
 # Broad commands that need ALL schemas (no pruning)
